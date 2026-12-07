@@ -1,6 +1,6 @@
 # Reading MR image contrast — background orientation only
 
-[MRFoundry](https://github.com/KeWang0622/MRFoundry) · [Reference index](https://github.com/KeWang0622/MRFoundry/blob/main/REFERENCES.md)
+[Skill instructions](../SKILL.md)
 
 **Scope and safety.** This primer exists so you can follow *research*
 conversations about MR image contrast (e.g., "train on T2-FLAIR," "the lesion
@@ -33,7 +33,7 @@ is the point, and it's why datasets are labeled by contrast.
 - **DWI / ADC** (diffusion-weighted): sensitizes to water diffusion via strong
   gradients (b-value). Restricted diffusion (e.g., acute stroke, some tumors)
   is bright on high-b DWI and dark on the computed ADC map. DWI is usually
-  EPI-based (see [`sequences-and-trajectories.md`](sequences-and-trajectories.md)), so it inherits EPI
+  EPI-based (see [`sequences-and-trajectories.md`](../../pulse-sequence-design/references/sequences-and-trajectories.md)), so it inherits EPI
   distortions.
 - **T2\*** / **GRE / SWI**: sensitive to susceptibility — blood products,
   calcium, iron show as signal loss/blooming.

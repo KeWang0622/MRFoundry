@@ -47,14 +47,13 @@ only need checks appropriate to that change.
 |---|---|
 | Orientation, routing, project memory or cross-domain references | [`skills/mri-research/`](skills/mri-research/) |
 | Running a study end-to-end, venues, manuscript mechanics | [`skills/mri-research-workflow/`](skills/mri-research-workflow/) |
-| Classical recon that *executes* (BART/SigPy, ESPIRiT, PICS, NUFFT) | [`skills/mri-reconstruction/`](skills/mri-reconstruction/) |
-| Anything **trained** (unrolled, self-supervised, diffusion priors) | [`skills/deep-learning-recon/`](skills/deep-learning-recon/) |
-| Diffusion MRI: DTI/DKI/NODDI, topup/eddy, CSD, tractography | [`skills/diffusion-mri/`](skills/diffusion-mri/) |
 | Pulse sequences, trajectories, RF, SMS, vendor SDKs | [`skills/pulse-sequence-design/`](skills/pulse-sequence-design/) |
+| k-space to image: classical recon that *executes* (BART/SigPy, ESPIRiT, PICS, NUFFT) and anything **trained** (unrolled, self-supervised, generative priors) | [`skills/mri-reconstruction/`](skills/mri-reconstruction/) |
+| Image or spectrum to a quantity: diffusion (DTI/DKI/NODDI, topup/eddy, CSD, tractography), perfusion, relaxometry, water-fat, QSM, spectroscopy | [`skills/quantitative-mri/`](skills/quantitative-mri/) |
 | Magnets, gradients, coils, consoles, low-field, MR safety | [`skills/mri-hardware/`](skills/mri-hardware/) |
 
-Deep background and citations belong in the hub's `references/*.md`; an expert
-skill should stay short and actionable and link to the hub. Keep each topic in
+Deep background and citations belong in the owning skill's `references/*.md`; a
+`SKILL.md` should stay short and actionable and link to them. Keep each topic in
 **one** owner skill and cross-reference rather than duplicating — if you find a
 topic with two owners or none, that's a bug worth an issue.
 
@@ -83,8 +82,8 @@ that a researcher can inspect:
   reference hub worse than nothing.
 - **Cite consistently.** Papers as `Author(s). "Title." Venue Year;Vol(Issue):
   Pages. doi:…` (or an `arXiv:XXXX.XXXXX` id). Repos as full GitHub URLs.
-- **Match the file.** The reference set (under `skills/mri-research/references/`)
-  is: `foundations.md` (physics/courses/handbooks), `sequences-and-trajectories.md`
+- **Match the file.** The reference set (each file in the `references/` folder of the
+  skill that owns the subject) is: `foundations.md` (physics/courses/handbooks), `sequences-and-trajectories.md`
   (acquisition, RF, trajectories, SMS, correction), `hardware.md` (hardware +
   safety), `recon-methods.md` (reconstruction methods/papers + denoising +
   metrics), `tools.md` (reconstruction software), `data-and-formats.md`
@@ -96,6 +95,53 @@ that a researcher can inspect:
   spans files, add a short cross-reference rather than duplicating.
 - **Stay concise.** Each entry should earn its place — one to three lines of
   what it is and when to reach for it.
+
+## Rules for helpers, checks and their text
+
+These rules come from an audit of every unit after 0.14.0. Each one names something that went wrong.
+
+- **A helper has a test that can fail, and CI runs it.** `skills/*/scripts/test_*.py` run in the `helper-tests` job. The truth in a
+  test comes from a closed form or from a forward model that shares no code with the helper. A test written from the helper's
+  own formula passed while the documented validation of the same helper failed.
+- **A fix comes with a test that fails on the old code.** Say in the pull request which line failed before.
+- **Existing calls keep their result.** New behaviour goes behind a new keyword, appended after the existing ones, with a
+  default that returns the old value. If the old value is a bug, change it and list the call with old and new value in the
+  changelog under "Changed results".
+- **The docstring is the contract.** `python <module>.py --api <function>` prints it, so it states every argument with unit
+  and axis order, the return value and the convention (sign, time origin, which noise). Every helper module carries the
+  same `--api` block; do not adapt it.
+- **Text is true to the code and short.** A `SKILL.md` has at most 8,000 characters, a card (`references/card-<name>.md`) at
+  most 4,000; a call form in text uses the real parameter names; a rule that a helper enforces is deleted from the text.
+  `.github/scripts/validate_repo.py` checks these.
+- **A check says what it did not check.** No `PASS` without a measurement, no clean last line when nothing looked at the
+  result. One vocabulary: `PASS`, `FAIL`, `WARN`, `NOT CHECKED`, with the verdict in the exit status.
+- **One statement per line, and CI checks the style.** `ruff format --check .` and `ruff check .` run in the `style` job
+  with the configuration in `ruff.toml`; run `ruff format .` before you commit. The helpers had 1,731 lines with several
+  statements each, and the first lint run found 1,056 items, among them values that were computed and never read.
+- **A private top-level name has one meaning in the package.** `inline_helpers.py` copies helpers of several modules into
+  one entrypoint, and it cannot copy from two modules that give `_name` different code. The validator lists such names.
+  Four existed, and the tool refused the helpers of those modules.
+
+## Keep the package independent of its evaluation
+
+MRFoundry is evaluated on [MRI Agent Bench](https://github.com/KeWang0622/MRIAgentBench), and the public task families of
+that benchmark were also seen while the skills were written. A change must therefore be something a careful MRI researcher
+would do in any study of that kind, and must not be shaped by one task:
+
+1. No check that repeats the computation of a task's scoring. Where no general source gives a limit, print the number and
+   give no verdict.
+2. A new threshold or tolerance has no default unless its docstring derives it from physics or statistics.
+3. Test fixtures use neutral values chosen for the test, not the values of a benchmark task.
+4. A sign, polarity, neighbourhood or border convention is an explicit argument; the package holds no list of "alternative
+   readings" of a definition.
+5. No file name, key name, folder layout or wording taken from a task statement; no sentence about scoring, graders, hidden
+   or public test data.
+6. A method may equal a published reference recipe only with its citation and a test on a case unlike any task.
+7. Names of functions, flags and files carry MRI vocabulary, not task vocabulary.
+8. The release notes say which lessons were informed by observed failures of evaluated task families.
+
+A reviewer checks the diff against these rules before a release; the changelog records the base and head commit of
+that review.
 
 ## How to propose a change
 

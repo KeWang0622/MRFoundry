@@ -8,18 +8,21 @@ It is optional and contains no data, results or task-specific content.
 ## MRI work in this project
 
 MRFoundry MRI skills are installed in `.agents/skills/` (or your agent's skills folder). Before writing code
-for an MRI task, read the ONE matching `SKILL.md`, follow its route table to the helper or reference it names,
-and import its tested scripts instead of re-deriving their maths. Open other files only when the table
-points to them.
+for an MRI task, read the `SKILL.md` of the stage where your data start (raw k-space to a parameter map starts
+in `mri-reconstruction`), find the row of its route table that matches the task, and read the one card that
+row names (`references/card-<name>.md`). Import the tested helpers instead of re-deriving their maths; a helper
+prints its contract with `python <module>.py --api <function>`. Open other files only when a table points to them.
 
 - acquisition, pulse sequences, RF/gradient waveforms, Bloch simulation: `pulse-sequence-design`
-- images or parameter maps from k-space or images (reconstruction, relaxometry, ASL, DCE, QSM): `mri-reconstruction`
-- diffusion-weighted data: `diffusion-mri`
+- images from k-space (reconstruction, coil combination, trained reconstruction networks): `mri-reconstruction`
+- parameter maps and concentrations from images or spectra (relaxometry, ASL, DCE, QSM, water-fat,
+  diffusion-weighted data, spectroscopy): `quantitative-mri`
 - hardware, field maps, shimming, coils, SAR, PNS, noise and SNR: `mri-hardware`
-- trained reconstruction networks: `deep-learning-recon`
 - studies with subjects or groups, statistics, reports and papers: `mri-research-workflow`
-- spectroscopy, image analysis, formats and references: `mri-research`
+- fMRI/GLM, registration, segmentation, DICOM/NIfTI, formats, datasets, anything else: `mri-research`
 
 Before finishing, run `python .agents/skills/mri-research-workflow/scripts/finish_check.py` with every
-deliverable name and the documented entrypoint command, and fix every FAIL line.
+deliverable name, `--brief` with every file of the request, `--json <file.json>:<entries the request names>`
+for every JSON deliverable and the documented entrypoint command. Fix every FAIL line; if the last line says
+INCOMPLETE, add what it names or report that part as not checked.
 ```

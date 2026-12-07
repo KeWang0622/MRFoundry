@@ -21,3 +21,8 @@ case beyond the example that motivated the change. -->
 - [ ] Citation style is consistent (`Author(s). "Title." Venue Year;Vol(Issue):Pages. doi:…` or `arXiv:…`).
 - [ ] Updated `CHANGELOG.md` (under `## Unreleased`) if user-facing.
 - [ ] No datasets, model weights, or copyrighted text added.
+- [ ] Helper or check changed: a test fails on the old code and passes now; existing calls keep their result, or the
+      change is listed under "Changed results".
+- [ ] New threshold or tolerance: it has no default, or its docstring derives the default.
+- [ ] New fixture values, function, flag and file names are listed above and are not taken from a benchmark task
+      (see "Keep the package independent of its evaluation" in `CONTRIBUTING.md`).

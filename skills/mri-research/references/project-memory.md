@@ -1,6 +1,6 @@
 # Research memory that improves through use
 
-[MRFoundry](https://github.com/KeWang0622/MRFoundry) · [Reference index](https://github.com/KeWang0622/MRFoundry/blob/main/REFERENCES.md)
+[Skill instructions](../SKILL.md)
 
 Each project can keep `.mrfoundry/` as its small, durable research notebook.
 Use it to carry findings and the researcher's working preferences across tasks
@@ -16,10 +16,12 @@ directory or an unrelated checkout. For a new research project, initialize it
 when local project-file creation is within the task:
 
 ```bash
-python3 <path-to-installed-mri-research>/scripts/init_research_memory.py --project-root <project-root>
+python3 .agents/skills/mri-research/scripts/init_research_memory.py --project-root <project-root>
 ```
 
-The initializer uses only Python's standard library, preserves existing files,
+`.agents/skills/` is the default install folder; use your agent's skills folder if it differs.
+The initializer prints every path it created or changed; when the notebook is already
+complete it prints no path and says so on stderr. It uses only Python's standard library, preserves existing files,
 and excludes memory contents from Git by default. It does not edit the Git index
 or erase previously committed history. Share selected, reviewed lessons only when requested;
 do not publish a researcher's notebook automatically with a repository change.
@@ -36,7 +38,7 @@ initializer for projects that still use `.mri-research/`; add
 `--link-agent-files` to add project instruction entrypoints if absent:
 
 ```bash
-python3 <path-to-installed-mri-research>/scripts/init_research_memory.py --project-root <project-root> --link-agent-files
+python3 .agents/skills/mri-research/scripts/init_research_memory.py --project-root <project-root> --link-agent-files
 ```
 
 When only the legacy folder exists, the initializer renames it without rewriting
@@ -48,8 +50,11 @@ historical evidence; do not rewrite their scientific findings during migration.
 
 If both notebook folders exist, the initializer stops before changing either.
 Review and reconcile them explicitly, preserving conflicting records; do not
-silently overwrite one notebook or start a second empty one. Symlinked notebooks
-are rejected rather than followed. If legacy notes were Git-tracked, migration
+silently overwrite one notebook or start a second empty one. Any symlink in the
+path is rejected rather than followed: the project root or one of its parent
+folders, the notebook folder, a file inside it, `AGENTS.md`, `CLAUDE.md` or the
+Git exclude file (the message names the link; pass the resolved path of the
+project root, e.g. `--project-root "$(pwd -P)"`). If legacy notes were Git-tracked, migration
 leaves their old paths reported as deleted while the preserved new paths are
 ignored and untracked. Inspect `git status` and decide separately how to record
 that change; the initializer does not stage or commit anything. Ignore rules
@@ -105,7 +110,7 @@ The notebook is plain Markdown and belongs to the researcher. When requested,
 append the small managed entrypoint to project `CLAUDE.md` and `AGENTS.md`:
 
 ```bash
-python3 <path-to-installed-mri-research>/scripts/init_research_memory.py --project-root <project-root> --link-agent-files
+python3 .agents/skills/mri-research/scripts/init_research_memory.py --project-root <project-root> --link-agent-files
 ```
 
 This preserves existing content and is idempotent. It does not modify global

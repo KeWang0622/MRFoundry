@@ -1,6 +1,6 @@
 # Foundations: MR physics, k-space, and where to learn
 
-[MRFoundry](https://github.com/KeWang0622/MRFoundry) · [Reference index](https://github.com/KeWang0622/MRFoundry/blob/main/REFERENCES.md)
+[Skill instructions](../SKILL.md)
 
 Use this when the user wants to build or refresh MR intuition, or asks "where
 do I learn this?" Point to these resources; summarize concepts in your own
@@ -40,7 +40,7 @@ words rather than reproducing copyrighted text.
   - Some lectures are on YouTube (search "EE225E Principles of MRI Berkeley").
   - A good first stop: it teaches MRI from a signal-processing / reconstruction
     viewpoint, so it pairs directly with
-    [`recon-methods.md`](recon-methods.md).
+    [`recon-methods.md`](../../mri-reconstruction/references/recon-methods.md).
 - **Stanford EE369B — Medical Imaging Systems II** (Dwight Nishimura; the MR
   systems course). Now often taught as **RAD 229** (Brian Hargreaves) with
   extensive open notes and MATLAB: https://web.stanford.edu/class/rad229/
@@ -75,7 +75,7 @@ words rather than reproducing copyrighted text.
 - **Bernstein, King & Zhou, *Handbook of MRI Pulse Sequences*** (Elsevier /
   Academic Press, 2004) — the definitive reference for pulse-sequence and
   gradient design; the book to reach for when implementing a sequence (pairs
-  with [`sequences-and-trajectories.md`](sequences-and-trajectories.md)).
+  with [`sequences-and-trajectories.md`](../../pulse-sequence-design/references/sequences-and-trajectories.md)).
 - **Haacke, Brown, Thompson & Venkatesan, *Magnetic Resonance Imaging: Physical
   Principles and Sequence Design*** (Wiley) — deep physics and sequence design.
 

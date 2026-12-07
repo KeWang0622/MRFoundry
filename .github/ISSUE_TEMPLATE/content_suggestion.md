@@ -7,7 +7,7 @@ labels: content
 
 **What to add or change?**
 The paper / tool / dataset / course, and which reference file or skill it belongs
-in (e.g., `references/recon-methods.md`, `diffusion-mri`).
+in (e.g., `references/recon-methods.md`, `quantitative-mri`).
 
 **Primary source (verified link)**
 A resolvable URL — the repo, DOI, or arXiv id. Please confirm it loads.

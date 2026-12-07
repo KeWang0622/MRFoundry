@@ -35,7 +35,7 @@ command -v bart >/dev/null 2>&1 || {
   echo "ERROR: BART not found on PATH. Install: https://codeberg.org/mrirecon/bart" >&2; exit 1; }
 [ -f "${KSP}.cfl" ] && [ -f "${KSP}.hdr" ] || {
   echo "ERROR: need BART files ${KSP}.cfl and ${KSP}.hdr. Convert vendor/ISMRMRD" >&2
-  echo "       raw to .cfl first (see SKILL.md)." >&2; exit 1; }
+  echo "       raw to .cfl first (see references/bart-sigpy.md, \"File formats\")." >&2; exit 1; }
 
 # Refuse to clobber existing intermediates/outputs the user may care about.
 for f in "$OUT" "${OUT}_sens"; do
