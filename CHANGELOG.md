@@ -213,8 +213,23 @@ that come from failure classes seen in those families are: the finish check's re
 rules; the spectroscopy chain; noise-floor handling in fits; the field-map sign and the route from a field map to the
 off-resonance correction; noise-sample layout and prewhitening; the default behaviour of the iterative
 reconstructions; the fMRI row of the index (slice-timing reference, onsets after dropped volumes, serial correlation).
-Each is implemented as general practice with a synthetic test that fails on 0.14.0. The builders worked from restated
-instructions without task material, and new thresholds have no default unless their derivation is stated.
+Each is implemented as general practice with a synthetic test that fails on 0.14.0. The builders were given written
+instructions, with trial code and probe scripts of some of the analysts named below, and no task files or
+transcripts of runs; the coordinator of the rounds, who had compared values with the task texts, had the records
+of those analysts from the first round on and, from the third round on, had read runs, also wrote lines in every
+round (among them edits before and after the readers' findings, the finish blocks of the unit texts, and the
+files outside the skill folders). Each instruction
+of this round had a head written by the
+coordinator of the round and, below it, items written by analysts, some of whom had read records of runs on those
+families; the items were passed on without their evidence, not restated. More than half of the items, as they
+stand in the instructions, state a defect as what an agent does with the package, a few speak of runs outright,
+one quotes counts of runs, and one names a file that requests of those families ask for, as the fixture of a
+test; items of several instructions prescribed content that a reader then matched to a task family, among it a
+lookup by group names and a fixture with a coil count, a coverage measure, the wording and the method of a timing
+test of the sequence library, a check value of the tensor helper, and a verdict on the scale of the QSM self-test (each was changed or
+removed, see below); other content that the instructions prescribed and that a reader matched to a task family
+stays, among it checks that the readers classed as textbook or general practice that tasks also test. New
+thresholds on a measured quantity have no default unless their derivation is stated or the default is that of the 0.14.0 function that the new function extends or calls; at least one limit of another kind has a new default without a derivation, the size of the inputs that the finish check copies for its rerun (`--max-input-gb`), and the run time that the recovery check allows repeats the default of the finish check.
 
 A second round then went through the maintainers' list of known defects of 0.14.0 item by item, with probes on both
 versions by a reader who had built neither. It repaired what the first round had left open or made worse: the timing
@@ -233,40 +248,55 @@ request file are now compared with the delivery, and the last line is `INCOMPLET
 a range test on a map whose values were wrong: a range now counts as unit and scale, and `ALL PASS` needs a check
 command. An estimator that agreed with the measured data was replaced after a simulation that did not resemble those
 data: the forward-model check now ties the simulation to the data at hand. The helper that combines coils warns on
-k-space input. These lessons come from failure classes seen in the evaluated families. The builders again worked from
-restated instructions without task material. The reader of request files was then replayed on the public request
-files by a maintainer who wrote none of its code; two command-line forms it misread were restated to its builder as
+k-space input. These lessons come from failure classes seen in the evaluated families. The builders again were given
+written instructions, with the defects restated, and no task files or transcripts of runs. The instruction for the
+finish check also described the form in which a request often comes, said what agents in long sessions, most calls
+of the check and agents' reports of its last line had done and that two wrong maps had passed a range test, held a
+table of how earlier runs with the first round had ended, with the number whose delivery was right, and named one file name
+that it was not to use as an example; the instructions of two other units said how the forward-model check had
+been used. The reader of request files was then replayed on the public request
+files by the coordinator of the rounds, who had written none of its code; two command-line forms it misread were restated to its builder as
 syntax, and no rule was added for the phrasing of those files. One cost is known: a request that offers a choice
 between file names lists names that a correct delivery does not hold, and the check reports them until they are
 delivered or waived with `--not-asked`.
 
-Independent readers compared every added line of the first round with the public task texts, unit by unit. No default equals a task
-tolerance and no card or docstring holds a sentence of a task text. One computation had the form of an acceptance test
+Independent readers compared the lines that the first round added in the skill folders with the public task texts,
+unit by unit; lines added to two units after their reading, the last edits of the round and the files outside the
+skill folders were not read by such a reader. In the lines they read, the readers found defaults equal to a task
+tolerance, among them two that were kept, one of which 0.14.0 already had and a reader of the second round recorded again. One computation had the form of an acceptance test
 of three task families: a coverage measure in the sequence checker. It was removed and replaced by the two textbook
-measures named above. Fixture values and example names that coincided with a task value in the same role were moved, a
+measures named above. Under the same rule the readers recorded three more things: the method of the timing test named above, which was replaced, and two notes on three helpers that stay, one on two helpers whose docstrings now cite a general source and one on a helper that returns numbers and no verdict. Fixture values and example names that the readers found to coincide with a task value in the same role were moved, except
+some that the coordinator of the rounds decided to keep and some that the readers recorded without asking for a
+change; a
 few wordings that followed a task's phrasing were reworded, a lookup of proton-group names was replaced by numeric
 counts with a citation, and a verdict band without derivation was dropped from the QSM self-test. The changed lines were
-read a second time. Two of the shipped builders, `cpmg` and `epi`, build sequence types that evaluated task families
+read a second time. The reports of the readers list what they found and not every fixture of the added tests, so a fixture without a line in a report was not shown to differ from every task. One such fixture of a first-round test was found later not to meet rule 3 of `CONTRIBUTING.md`; it was replaced after the confirmation run described below, in one test file, and a further reader compared the new fixture with the files of the public task families, and found no number of it equal to a task value in the same role, though not every number clear of one by its reading; the values of the new fixture were chosen with the results of that comparison. Two of the shipped builders, `cpmg` and `epi`, build sequence types that evaluated task families
 also ask for; both existed as test fixtures in 0.14.0, are importable now, and leave the design under a task's own
 limits to the user. A gain on those families is evidence that the repairs work there, not of benefit on unseen task
 types.
 
-The lines of the second round were read the same way by three readers who had built none of it. They found no
-computation, tolerance or wording of a task. Fixture values and seeds of the new tests that equalled a task value in the
-same role, or lay within about 10 % of one, were moved; a source was added for coil maps that carry no value where
-there is no signal; the origin of the 1 us pass edge of the timing items is stated. Text and fixture values that 0.14.0
-already had and that sit close to task content were listed for the maintainers and changed in neither round: they
-predate this work and are in both versions.
+The lines of the second round were read the same way by three readers who had built none of it; lines of two units that were changed after their reports were not read again as a set. They found no
+computation or wording of a task. Fixture
+values and seeds of the new tests that the readers found equal to a task value in the
+same role, or within about 10 % of one, were moved, except where a reader judged a group of values as a set and
+asked for no change; a source was added for coil maps that carry no value where
+there is no signal; the origin of the 1 us pass edge of the timing items is stated. Content that 0.14.0
+already had and that sits close to task content was listed for the maintainers, and nothing was changed on account
+of these lists in either round: text, fixture values, defaults, names of example outputs and of arguments, a phrase
+list and search patterns of the writing checker and one of its options, statistical helpers, two reconstruction
+helpers and items of the sequence checker. The repairs of these rounds changed code of several of these helpers;
+what the readers listed predates this work.
 
 The lines of the third round were read by three more readers who had built none of it, and the lines changed after
-their reports were read a second time. They found no computation, tolerance or wording of a task, and no file name
+their reports were read a second time, except one range of a test fixture that was replaced after that reading. They found no computation, tolerance or wording of a task, and no file name
 of a task outside the test fixtures. Names and values of new test fixtures that equalled a task's name or value in the
 same role, or lay close to one, were replaced: file names and keys of fixtures, a file-name pattern, the option names of command
 fixtures, and four values of a simulated coil array. The builder of the finish check had been told one file
-name not to use as an example, because task requests require it; it was told nothing else of a task. One reader saw
+name not to use as an example, because task requests require it; what else its instruction said of requests and of
+earlier runs is stated above. One reader saw
 that a step of the water-fat card, as reworded in this round, could be read as discarding k-space samples; the card
-and the reconstruction text now name the helper that removes readout oversampling. That misreading is a failure class
-of an evaluated family, so this line counts among the lessons informed by those families.
+and the reconstruction text now name the helper that removes readout oversampling. That misreading is a known wrong
+variant in an evaluated family, so this line counts among the lessons informed by those families.
 
 ### Cleanup: one style, repeated code written once, behaviour unchanged
 
@@ -317,7 +347,11 @@ passed fewer runs than 0.14.0, and the runs showed two causes in the package. Th
 had lost the `--json` item that the 0.14.0 manual carried, so a JSON deliverable that lacked entries of the request
 ended in `ALL PASS`. And the automatic stop of `sense_cg` was taken image by image for images that then entered one
 fit. Both are repaired below as general practice; these lessons come from failures seen in runs of evaluated task
-types. The builders were given the two defects restated in general terms, not the runs.
+types. The builders were given the two defects restated in general terms, not the runs; the
+instruction for the finish check also said that a request often names the entries of a JSON deliverable, that such
+entries had been written late and from memory and were then missing or renamed, and that most calls had passed
+such entries with 0.14.0 and few with the tree of the rounds above. The builder of the finish check was also told
+names that no new line may contain, because task requests name them.
 
 **Confirmation before this tree was published.** The tree with this round was compared once more with 0.14.0, on
 further new instances of the same task types, with the rule for publication written down before the runs: more runs
@@ -325,7 +359,7 @@ pass with it, and no task type is harmed by the package (a task type that lost r
 task type that had lost runs before gained. Three things this comparison does not show: an effect on sequence design
 (its coding agent passed no sequence task with either version); an effect of the crash repair of
 `check_exported_seq.py` below (predicted before the runs, not seen in them); and a benefit on task types that the
-package has not seen.
+package has not seen. After the comparison, one fixture of the tests of the sequence checker was replaced (see the first round above); no helper, check or skill text changed, so the published tree, once the workflow file named in the pull request is on the branch, differs from the compared tree in that test file and in this changelog.
 
 **Delivery layer (`mri-research-workflow`)**
 
