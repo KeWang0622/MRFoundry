@@ -132,11 +132,16 @@ def gre(
     reph_scale: slice rephaser area factor; adc_phase 'rf' or 'zero'; spoil_axis 'z' (4 cycles per slice) or 'x'
     (3 cycles per voxel); repeat_line: that line is replaced by the one before; every_other_line: half the ky lines;
     slices: interleaved slices by RF frequency offset, TR per slice; fatsat: a pulse tagged 'saturation' before every
-    excitation; echoes: bipolar readouts per excitation; te_scale: realized TE = te_scale x te."""
+    excitation; echoes: gapless readouts per excitation of alternating polarity, the last one forward, so an even number
+    starts on a reversed readout (te: the first echo); te_scale: realized TE = te_scale x te."""
     sysm = make_system()
     seq = pp.Sequence(sysm)
     rf, gz, reph = slice_selective_excitation(sysm, flip, sl)
     read, adc, pre = centered_readout(sysm, n, fov, dwell)
+    train = [read if (echoes - e) % 2 else pp.scale_grad(read, -1) for e in range(echoes)]
+    k0 = n // 2  # the k = 0 sample of the first readout
+    if train[0] is not read:  # reversed: down the grid from where a forward readout ends
+        pre, k0 = pre + read.area, n - 1 - k0
     spoil = [RFSpoiler() for _ in range(slices)]
     exc = pp.calc_duration(rf, gz)
     tpre = 1e-3
@@ -152,7 +157,7 @@ def gre(
     )
     gfs = pp.make_trapezoid("z", area=spoiler_area(4, sl), duration=2e-3, system=sysm)
     d = fill_delay(
-        te * te_scale, (exc - rf_center_time(rf)) + tpre + adc_sample_time(adc, n // 2), what="TE"
+        te * te_scale, (exc - rf_center_time(rf)) + tpre + adc_sample_time(adc, k0), what="TE"
     )
     lines = [j for j in range(n) if not (every_other_line and j % 2)]
     for j, l in [(None, 0)] * dummies + [(j, l) for l in range(nz or 1) for j in lines]:
@@ -176,8 +181,7 @@ def gre(
                 pp.make_trapezoid("z", area=reph * reph_scale + kz, duration=tpre, system=sysm),
             )
             add_delay(seq, d)
-            for e in range(echoes):
-                g_ = read if e % 2 == 0 else pp.scale_grad(read, -1)
+            for g_ in train:
                 seq.add_block(g_, adc) if j is not None else seq.add_block(g_)
             used += exc + tpre + d + echoes * pp.calc_duration(read, adc)
             ev = (
@@ -192,6 +196,29 @@ def gre(
                 ev.append(pp.make_trapezoid("z", area=zarea, duration=1.5e-3, system=sysm))
             seq.add_block(*ev, pp.make_delay(fill_delay(tr / slices, used, what="TR")))
     return write_checked(seq, path)
+
+
+# readouts per excitation of the bipolar gre() fixtures: even, so the train starts on a reversed readout, and more
+# than two, so both echo spacings occur
+ECHOES = 8
+# their readout and timing (m, s). n even: k = 0 is one sample apart on forward and reversed readouts. n x dwell on the
+# gradient raster: the reversed readouts are on the grid. dwell above one block raster (10 us): a request of the line
+# period is outside the band; short: the upper bound at the line period shows a slack of one dwell or more.
+# te - (n - 1) / 2 x dwell on the block raster: the builder realizes te. tr with room for the train
+BIPOLAR = dict(n=10, fov=0.4, dwell=13e-6, te=59.9985e-3, tr=65.7e-3)
+
+
+def bipolar_gre(path, dwell=BIPOLAR["dwell"]):
+    """gre() with ECHOES echoes and the values of BIPOLAR, at another dwell time (s) if given. Returns (path, line period
+    in s: the duration of one readout)."""
+    read = centered_readout(make_system(), BIPOLAR["n"], BIPOLAR["fov"], dwell)[0]
+    return gre(path, echoes=ECHOES, **dict(BIPOLAR, dwell=dwell)), pp.calc_duration(read)
+
+
+def bipolar_echo_times(line_period):
+    """Echo times (s) of bipolar_gre() at the dwell time of BIPOLAR, in closed form: the first at te, the readouts
+    line_period apart, k = 0 one sample (dwell) later on a forward readout than on a reversed one."""
+    return [BIPOLAR["te"] + e * line_period + e % 2 * BIPOLAR["dwell"] for e in range(ECHOES)]
 
 
 def radial(
@@ -1654,13 +1681,11 @@ def test_te_equal_half_tr_takes_tr_per_slice(P):
 def test_echo_spacing(P):
     """Echo spacing = time between consecutive echoes of one excitation (closed form from the builder), line period
     apart; equality and bound."""
-    n, fov, dwell = 12, 0.3, 20e-6
-    T = pp.calc_duration(centered_readout(make_system(), n, fov, dwell)[0])
-    p = gre(P("g3.seq"), echoes=3)
-    # k = 0 is sample n//2 on forward lines and n//2 - 1 on the reversed one: the echoes are T - dwell and T + dwell apart
-    rep, ch = measure(
-        p, te=[5e-3, 5e-3 + T - dwell, 5e-3 + 2 * T], matrix=(n, n), fov=fov, line_repeats=3
-    )
+    n, fov, dwell = BIPOLAR["n"], BIPOLAR["fov"], BIPOLAR["dwell"]
+    p, T = bipolar_gre(P("g_bipolar.seq"))
+    # k = 0 is sample n//2 - 1 on the reversed lines and n//2 on the forward ones: the echoes are T + dwell and T - dwell apart in turn
+    te = bipolar_echo_times(T)
+    rep, ch = measure(p, te=te, matrix=(n, n), fov=fov, line_repeats=ECHOES)
     assert not failed(ch), failed(ch)
     assert rep["echo_spacing_ms"] == [
         round((T - dwell) * 1e3, 4),
@@ -1675,20 +1700,19 @@ def test_echo_spacing(P):
     kx, tt = seq_text_kx(p, times=True)  # independent: zero crossing of kx from the .seq text
     cross = [
         np.interp(0.0, k if k[0] < k[-1] else k[::-1], t if k[0] < k[-1] else t[::-1])
-        for k, t in zip(kx[:3], tt[:3])
+        for k, t in zip(kx[:ECHOES], tt[:ECHOES])
     ]
-    assert np.allclose(np.diff(cross), [T - dwell, T + dwell], atol=5e-8), np.diff(cross)
+    assert np.allclose(np.diff(cross), np.diff(te), atol=5e-8), np.diff(cross)
     es = ES_ITEM + " = requested within 1 us"
     es_band = ES_ITEM + " = requested" + BAND
     assert failed(measure(p, epi=True, echo_spacing=T, time_tol=1e-6)[1]) == [es]
-    # 20 us off: beyond one block raster, no dwell term
+    # one dwell off: beyond one block raster, no dwell term
     assert failed(measure(p, epi=True, echo_spacing=T)[1]) == [es_band]
     # a longer stated spacing is not accepted
     assert failed(measure(p, epi=True, echo_spacing=2 * T)[1]) == [es_band]
     # dwell 10 us: the echoes are one block raster off the line period. A request padded by 1 ns (one way to write an
     # upper bound) is still inside the band (no verdict without time_tol); 0.1 us more, the smallest step of the file format, is outside
-    T10 = pp.calc_duration(centered_readout(make_system(), n, fov, 10e-6)[0])
-    p10 = gre(P("g3_10.seq"), echoes=3, dwell=10e-6)
+    p10, T10 = bipolar_gre(P("g_bipolar_dwell10.seq"), dwell=10e-6)
     rep10, ch10 = measure(p10, epi=True, echo_spacing=T10 + 1e-9)
     assert (
         "time_tol" in rep10["not_checked"]
@@ -1703,9 +1727,10 @@ def test_echo_spacing(P):
     assert failed(measure(p10, epi=True, echo_spacing=T10 + 1e-7)[1]) == [es_band]
     assert not failed(measure(p, max_echo_spacing=T + dwell + 1e-6)[1])
     assert failed(measure(p, max_echo_spacing=T)[1]) == [ES_ITEM + " <= maximum"]
+    assert rep["readout_polarities"] == [-1.0, 1.0], rep["readout_polarities"]
     assert failed(measure(p, monopolar=True, matrix=(n, n), fov=fov)[1]) == ["monopolar readout"]
     print(
-        f"echo spacing: bipolar three-echo train {rep['echo_spacing_ms']} ms between consecutive echoes, line period {rep['line_period_ms']} ms; equality and upper bound"
+        f"echo spacing: bipolar train of {ECHOES} echoes, reversed readout first, {rep['echo_spacing_ms']} ms between consecutive echoes, line period {rep['line_period_ms']} ms; equality and upper bound"
     )
 
 
@@ -2467,7 +2492,7 @@ def correct_files(P):
         P("epi_os.seq"), n=20, fov=0.205, dwell=2e-6, te=0.027, oversample=2, extra=1
     )
     g8 = dict(GRE_FULL, tr=30e-3, matrix=(8, 8))
-    T = pp.calc_duration(centered_readout(make_system(), 12, 0.3, 20e-6)[0])
+    p_bipolar, T = bipolar_gre(P("g_bipolar.seq"))
     cartesian = dict(
         te=6e-3,
         tr=20e-3,
@@ -2525,13 +2550,16 @@ def correct_files(P):
             [],
         ),
         (
-            "gre, three bipolar echoes",
-            gre(P("g3.seq"), echoes=3),
+            f"gre, {ECHOES} bipolar echoes, reversed readout first",
+            p_bipolar,
             dict(
                 {k: v for k, v in GRE_FULL.items() if k != "monopolar"},
-                te=[5e-3, 5e-3 + T - 20e-6, 5e-3 + 2 * T],
-                line_repeats=3,
-                n_adc=36,
+                te=bipolar_echo_times(T),
+                tr=BIPOLAR["tr"],
+                matrix=(BIPOLAR["n"], BIPOLAR["n"]),
+                fov=BIPOLAR["fov"],
+                line_repeats=ECHOES,
+                n_adc=BIPOLAR["n"] * ECHOES,
             ),
             [],
         ),
