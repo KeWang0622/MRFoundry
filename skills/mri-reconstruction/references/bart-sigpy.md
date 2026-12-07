@@ -41,5 +41,5 @@ Non-Cartesian: build a NUFFT from coordinates ordered like the image axes, in gr
 
 - Confirm acceleration and Cartesian versus non-Cartesian sampling before choosing a method.
 - Report the SNR cost (g-factor or pseudo-replicas); acceleration R costs g·sqrt(R).
-- Theory and citations: [recon methods](../../mri-research/references/recon-methods.md); tools:
-  [tools](../../mri-research/references/tools.md).
+- Theory and citations: [recon methods](recon-methods.md); tools:
+  [tools](tools.md).

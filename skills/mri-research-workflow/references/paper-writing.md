@@ -1,6 +1,6 @@
 # From MRI evidence to a manuscript
 
-[MRFoundry](https://github.com/KeWang0622/MRFoundry) · [Reference index](https://github.com/KeWang0622/MRFoundry/blob/main/REFERENCES.md)
+[MRFoundry](https://github.com/KeWang0622/MRFoundry) · [Reference index](../../../REFERENCES.md)
 
 Use this guide when planning, drafting or revising a paper. Start from the user's
 question and available evidence; a venue name alone is not a scientific claim.
@@ -84,7 +84,7 @@ and keep the conclusion within the tested population and endpoint.
 
 **Writing strategy:** Identify the methodological contribution beyond applying
 an established model. Present the formulation and assumptions, isolate the
-mechanism with controlled comparisons, and explain robustness and computational
+mechanism with controlled comparisons, and explain stability and computational
 cost. Pick validation that challenges the claimed generalization.
 
 **Policy source:** [TMI author instructions](https://ieeetmi.org/authors-instructions/).
@@ -137,6 +137,6 @@ publishing it; perform those actions only within the user's authorization.
 Use the [annotated reading list](reading-list.md) for CLAIM 2024, COBIDAS and
 MRI physics references. Use CLAIM for imaging AI reporting and COBIDAS within
 its neuroimaging scope; neither is a universal venue checklist. The shared
-[evaluation guide](https://github.com/KeWang0622/MRFoundry/blob/main/skills/mri-research/references/evaluation-and-attribution.md)
+[evaluation guide](evaluation-and-attribution.md)
 explains endpoint selection and original-source attribution. Consult original
 papers for the particular diffusion/reconstruction method used in a manuscript.

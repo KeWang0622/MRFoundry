@@ -2,7 +2,8 @@
 
 **Summary.** Pulseq/PyPulseq for vendor-neutral prototypes; KomaMRI (komamripy, or Julia set up by
 scripts/setup_koma_julia.sh) to simulate the exported file; SigPy.RF or pulpy for RF pulses; GrOpt or SigPy for time-optimal gradients; vendor SDKs only
-for product integration. Check every family rule on the exported file (SKILL.md table).
+for product integration. Check every family rule on the exported file ([family rules](card-family-rules.md),
+[checker](card-checker.md)).
 
 ## Pulseq workflow
 
@@ -18,19 +19,20 @@ for product integration. Check every family rule on the exported file (SKILL.md 
 
 ## Trajectories
 
-Cartesian (robust), radial (motion-robust; golden angle for dynamics; sensitive to gradient delays), spiral
+Cartesian (FFT reconstruction, tolerant of off-resonance), radial (tolerant of motion; golden angle for dynamics;
+sensitive to gradient delays), spiral
 (efficient, off-resonance sensitive), EPI (fast, distortion-prone), 3D stack-of-stars, cones. Non-Cartesian
 reconstruction needs the actual trajectory (measured, GIRF-corrected or delay-corrected).
 
 ## EPI, diffusion preparation and DENSE
 
-Single-shot EPI: `add_epi_readout` in `scripts/mrfoundry_seqlib.py` (alternating readout lobes, ADC on the
-flat top, blips during ramp-down, constant line period, TE to the kx = ky = 0 sample). Off-resonance df shifts an EPI image along the phase-encode direction by df x ES x N_pe pixels (ES = echo
+Single-shot EPI: `epi` and `add_epi_readout` in `scripts/mrfoundry_seqlib.py` (alternating readout lobes, ADC on the
+flat top, blips during ramp-down, equal echo intervals, TE to the kx = ky = 0 sample). Off-resonance df shifts an EPI image along the phase-encode direction by df x ES x N_pe pixels (ES = echo
 spacing, N_pe = lines per shot; equivalently df divided by the phase-encode bandwidth per pixel 1/(N_pe ES)).
 The sign depends on the ky traversal direction and the off-resonance sign convention: confirm it by simulating
 one off-resonant object through the exported sequence. Diffusion preparation needs b-matrix checks; DENSE needs displacement
 encoding and phase validation; verify the simulator supports diffusion or motion before claiming those
-effects were tested. Family guide: [sequences and trajectories](../../mri-research/references/sequences-and-trajectories.md).
+effects were tested. Family guide: [sequences and trajectories](sequences-and-trajectories.md).
 
 ## RF pulse design
 

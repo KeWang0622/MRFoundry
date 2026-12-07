@@ -3,27 +3,26 @@
   "notGrouped": "bottom",
   "groupings": [
     {
-      "title": "MRFoundry: AI for MRI science",
-      "description": "Connect MRI domain knowledge, scientific tools and project memory. Navigate methods and primary sources across acquisition, reconstruction, analysis, hardware and publishing; retain scoped lessons for later work.",
+      "title": "MR units: sequence design, reconstruction, quantitative MRI",
+      "description": "The measurement chain from a sequence file to a reported quantity. Sequence design with export check and Bloch simulation; reconstruction from k-space, classical and trained; quantitative MRI: diffusion, perfusion, relaxometry, water-fat, susceptibility and spectroscopy. Install one or all three.",
       "skills": [
-        "mri-research"
+        "pulse-sequence-design",
+        "mri-reconstruction",
+        "quantitative-mri"
       ]
     },
     {
-      "title": "Research workflow: question to evidence",
-      "description": "Plan studies, run controlled experiments, inspect evidence and prepare reproducible reports and manuscripts. Connect research decisions to checks and reusable lessons.",
+      "title": "Research workflow and delivery checks",
+      "description": "The finish check every unit runs, the writing checker and study statistics; study design, reports and manuscripts.",
       "skills": [
         "mri-research-workflow"
       ]
     },
     {
-      "title": "Specialist skills",
-      "description": "Task-focused MRI guidance; install one or the collection. mri-reconstruction runs established tools such as BART/SigPy.",
+      "title": "Index and further helpers",
+      "description": "mri-research routes to the units and holds the shared base (tool setup, formats, project memory, pointers for image analysis). mri-hardware holds tested helpers for fields, shimming and exposure limits.",
       "skills": [
-        "mri-reconstruction",
-        "diffusion-mri",
-        "pulse-sequence-design",
-        "deep-learning-recon",
+        "mri-research",
         "mri-hardware"
       ]
     }

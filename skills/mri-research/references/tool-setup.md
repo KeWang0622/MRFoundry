@@ -1,15 +1,16 @@
 # Set up the tool, then do the work
 
-[MRFoundry](https://github.com/KeWang0622/MRFoundry) · [Reference index](https://github.com/KeWang0622/MRFoundry/blob/main/REFERENCES.md)
+[Skill instructions](../SKILL.md)
 
 **Short version (read further only if this fails).**
 1. Python: use the workspace interpreter (`.venv/bin/python` if it exists, else `python3 -m venv .venv`) and
    install only missing packages into it (`.venv/bin/python -m pip install numpy scipy nibabel matplotlib`).
    Record `.venv/bin/python -m pip freeze` and the run command in `environment.txt`.
 2. Use that same interpreter for every run, including the clean-folder rerun of an entrypoint.
-3. Start slow installs (Julia/KomaMRI, BART builds, FSL, containers) in the background while you write code;
-   if a warm-up stalls, switch to the documented alternative (for Pulseq Bloch simulation: the lean KomaMRI
-   install `pulse-sequence-design/scripts/setup_koma_julia.sh`; a different simulator gives a different signal).
+3. Start slow installs (Julia/KomaMRI, BART builds, FSL, containers) in the background while you write code.
+   For Pulseq Bloch simulation start `sh .agents/skills/pulse-sequence-design/scripts/setup_koma_julia.sh > koma.log 2>&1 &`
+   once and ask for its state with `python .agents/skills/pulse-sequence-design/scripts/mrfoundry_seqlib.py --sim-status`
+   (a different simulator gives a different signal).
 4. Do not replace a missing established solver with a homemade one; if blocked, report the obstacle and the
    alternative. Closed-form and linear fits need only numpy/scipy.
 
@@ -58,6 +59,25 @@ and propose an established alternative with its limitations. Do not silently
 change the requested method or call a toy demonstration a validated result.
 Only implement a new numerical method when the user explicitly requests that
 research/development work; compare it against an established reference.
+
+## Image analysis tools that install with pip or conda
+
+MRFoundry ships no helper for DICOM/NIfTI geometry, registration, segmentation and fMRI statistics; these
+packages are the standard tools. Install only what the task needs with `python -m pip install <pip name>` and
+check the import, e.g. `python -c "import nibabel; print(nibabel.__version__)"`.
+
+| Use | pip name (import name if different) |
+|---|---|
+| NIfTI read/write, affine, orientation | `nibabel` |
+| DICOM read/write | `pydicom` |
+| Registration, resampling | `SimpleITK`; `antspyx` (`ants`); `dipy` |
+| fMRI GLM, resampling to a target grid | `nilearn` |
+| Segmentation (both need PyTorch) | `TotalSegmentator`; `nnunetv2` |
+| DICOM to NIfTI | `dcm2niix` is a program: `conda install -c conda-forge dcm2niix` (without conda try `python -m pip install dcm2niix`); check with `dcm2niix -h` |
+
+FSL, FreeSurfer, SPM, AFNI and fMRIPrep do not install with pip: see the entry points below. If no tool for a
+task can be installed, say so in the report and name the convention checks you ran by hand (table "Image
+analysis" in the [skill index](../SKILL.md)).
 
 ## Python applications
 

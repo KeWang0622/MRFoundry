@@ -30,6 +30,7 @@ Usage:
   python3 .github/scripts/check_upstreams.py --report-dormant
 Set GITHUB_TOKEN to avoid GitHub API rate limits.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -136,9 +137,7 @@ def check_github(repos):
         if pushed:
             age = (now - time.mktime(time.strptime(pushed, "%Y-%m-%dT%H:%M:%SZ"))) / 86400
             if age > STALE_DAYS:
-                dormant.append(
-                    f"{actual}: no push in {int(age / 30)} months  ({where(paths)})"
-                )
+                dormant.append(f"{actual}: no push in {int(age / 30)} months  ({where(paths)})")
 
 
 def check_codeberg(repos):

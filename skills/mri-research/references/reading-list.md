@@ -1,6 +1,6 @@
 # Papers and textbooks — mri-research
 
-[Skill instructions](../SKILL.md) · [MRFoundry reference index](https://github.com/KeWang0622/MRFoundry/blob/main/REFERENCES.md)
+[Skill instructions](../SKILL.md)
 
 A starter reading list, organized by the decision it supports. DOI links lead to
 publisher records; full text may require library access. Only links explicitly
@@ -27,7 +27,7 @@ Roemer PB, Edelstein WA, Hayes CE, Souza SP, Mueller OM. **The NMR phased array.
 
 ## Practical references and software
 
-[Physics, courses and textbooks](foundations.md) · [Method bibliography](recon-methods.md)
+[Physics, courses and textbooks](foundations.md) · [Method bibliography](../../mri-reconstruction/references/recon-methods.md)
 
 Software documentation explains installation and APIs; it does not replace the
 method paper. The curated reading list is not a source for every statement in the

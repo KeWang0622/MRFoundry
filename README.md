@@ -115,23 +115,22 @@ The current benchmark evaluates executable tasks. Method improvement and discove
 
 ## Choose your skills
 
-Start with **mri-research** for orientation, **mri-research-workflow** for a study, or a specialist for a focused task. The current collection is a starting point: new methods, tools and research areas can enter through reviewed contributions.
+Three units follow the measurement chain: **sequence design**, **reconstruction** and **quantitative MRI** (diffusion, perfusion, relaxometry, water-fat, susceptibility, spectroscopy). **mri-research-workflow** holds the checks every unit runs and supports a study; **mri-research** is the index. The current collection is a starting point: new methods, tools and research areas can enter through reviewed contributions.
 
 | Skill | Use it for | Typical tools or resources |
 |---|---|---|
-| [MRI research](skills/mri-research/SKILL.md) | Physics, references, cross-domain questions and image-level analysis | Courses, papers, BIDS, FSL, FreeSurfer |
-| [Research workflow](skills/mri-research-workflow/SKILL.md) | Question → study design → experiments → manuscript | Literature, baselines, metrics, venue guidance |
-| [Reconstruction](skills/mri-reconstruction/SKILL.md) | Raw k-space, coil maps, parallel imaging, compressed sensing, non-Cartesian recon | BART, SigPy, ISMRMRD |
-| [Sequence design](skills/pulse-sequence-design/SKILL.md) | GRE, SE/FSE, EPI, diffusion preparation, DENSE and simulation | Pulseq/PyPulseq, KomaMRI, vendor references |
-| [Deep-learning reconstruction](skills/deep-learning-recon/SKILL.md) | Trained, unrolled, self-supervised and diffusion-based recon | DIRECT, ATOMMIC, fastMRI |
-| [Diffusion MRI](skills/diffusion-mri/SKILL.md) | DWI/DTI, ADC/FA/MD, preprocessing, fiber orientations and tractography | MRtrix3, DIPY, FSL, QSIPrep |
+| [Sequence design](skills/pulse-sequence-design/SKILL.md) | GRE, SE/FSE, EPI, diffusion preparation, DENSE; export check and Bloch simulation | Pulseq/PyPulseq, KomaMRI, vendor references |
+| [Reconstruction](skills/mri-reconstruction/SKILL.md) | Raw k-space, coil maps, parallel imaging, compressed sensing, non-Cartesian recon; trained, unrolled, self-supervised and generative-prior recon | BART, SigPy, ISMRMRD, DIRECT, ATOMMIC, fastMRI |
+| [Quantitative MRI](skills/quantitative-mri/SKILL.md) | Diffusion (DWI/DTI, ADC/FA/MD), perfusion (ASL, DCE), T1/T2/T2*, water-fat, QSM, spectroscopy | numpy helpers; MRtrix3, DIPY, FSL, QSIPrep |
+| [Research workflow](skills/mri-research-workflow/SKILL.md) | Finish check, writing checker, study statistics; question → study design → experiments → manuscript | Literature, baselines, metrics, venue guidance |
+| [MRI research (index)](skills/mri-research/SKILL.md) | Routing, tool setup, formats, project memory, pointers for image-level analysis | Courses, papers, BIDS, FSL, FreeSurfer |
 | [Hardware](skills/mri-hardware/SKILL.md) | Coils, gradients, low-field systems, shimming and safety orientation | MaRCoS, OCRA, EM and shim tools |
 
 ### Explore the expanded guides
 
-- **[DWI and DTI](skills/diffusion-mri/references/dwi-dti.md):** from diffusion-weighted volumes and gradient tables to tensor maps, quality checks and interpretation.
-- **[Sequence families, EPI and DENSE](skills/mri-research/references/sequences-and-trajectories.md#sequence-families-contrast-encoding-and-readout):** what each measures, what to validate, and which established examples/tools to use.
-- **[Journals, conferences and paper summaries](skills/mri-research/references/publishing.md):** MRM, MICCAI, ISMRM, CVPR and related venues; contribution fit and a reproducible literature-digest workflow.
+- **[DWI and DTI](skills/quantitative-mri/references/dwi-dti.md):** from diffusion-weighted volumes and gradient tables to tensor maps, quality checks and interpretation.
+- **[Sequence families, EPI and DENSE](skills/pulse-sequence-design/references/sequences-and-trajectories.md#sequence-families-contrast-encoding-and-readout):** what each measures, what to validate, and which established examples/tools to use.
+- **[Journals, conferences and paper summaries](skills/mri-research-workflow/references/publishing.md):** MRM, MICCAI, ISMRM, CVPR and related venues; contribution fit and a reproducible literature-digest workflow.
 
 ## Research memory
 
@@ -204,15 +203,15 @@ The hub links to primary papers, courses, datasets and software across MRI. It s
 | Stage | Reference | Covers |
 |---|---|---|
 | [Foundations](skills/mri-research/references/foundations.md) | [`foundations.md`](skills/mri-research/references/foundations.md) | MR physics / k-space and where to learn — Berkeley EE225E, Stanford EE369B/C, Hornak, MRIquestions, ISMRM, handbooks |
-| [Acquisition](skills/mri-research/references/sequences-and-trajectories.md) | [`sequences-and-trajectories.md`](skills/mri-research/references/sequences-and-trajectories.md) | Pulseq/PyPulseq, vendor SDKs, trajectory & RF design, SMS, field mapping, GIRF, simulation |
-| [Hardware](skills/mri-research/references/hardware.md) | [`hardware.md`](skills/mri-research/references/hardware.md) | Low-field, open consoles, coil/shim design (CoilGen, MARIE, Shimming Toolbox), MR safety |
-| [Reconstruction](skills/mri-research/references/recon-methods.md) | [`recon-methods.md`](skills/mri-research/references/recon-methods.md) | Landmark-paper reading list: parallel imaging, CS, low-rank, DL, diffusion, MRF, GRASP, metrics |
-| [Recon tools](skills/mri-research/references/tools.md) | [`tools.md`](skills/mri-research/references/tools.md) | BART (now on Codeberg), SigPy, MIRT.jl, MRIReco.jl, torchkbnufft, mri-nufft, DIRECT, ATOMMIC, Gadgetron |
+| [Acquisition](skills/pulse-sequence-design/references/sequences-and-trajectories.md) | [`sequences-and-trajectories.md`](skills/pulse-sequence-design/references/sequences-and-trajectories.md) | Pulseq/PyPulseq, vendor SDKs, trajectory & RF design, SMS, field mapping, GIRF, simulation |
+| [Hardware](skills/mri-hardware/references/hardware.md) | [`hardware.md`](skills/mri-hardware/references/hardware.md) | Low-field, open consoles, coil/shim design (CoilGen, MARIE, Shimming Toolbox), MR safety |
+| [Reconstruction](skills/mri-reconstruction/references/recon-methods.md) | [`recon-methods.md`](skills/mri-reconstruction/references/recon-methods.md) | Landmark-paper reading list: parallel imaging, CS, low-rank, DL, diffusion, MRF, GRASP, metrics |
+| [Recon tools](skills/mri-reconstruction/references/tools.md) | [`tools.md`](skills/mri-reconstruction/references/tools.md) | BART (now on Codeberg), SigPy, MIRT.jl, MRIReco.jl, torchkbnufft, mri-nufft, DIRECT, ATOMMIC, Gadgetron |
 | [Data](skills/mri-research/references/data-and-formats.md) | [`data-and-formats.md`](skills/mri-research/references/data-and-formats.md) | ISMRMRD & vendor raw (twix/P-file/Philips), DICOM/NIfTI/BIDS, open datasets |
 | [Analysis](skills/mri-research/references/analysis-processing.md) | [`analysis-processing.md`](skills/mri-research/references/analysis-processing.md) | Structural, fMRI, dMRI, segmentation, cardiac/body/MSK, radiomics — FreeSurfer, FSL, fMRIPrep, nnU-Net |
-| [Quantitative](skills/mri-research/references/quantitative-and-spectroscopy.md) | [`quantitative-and-spectroscopy.md`](skills/mri-research/references/quantitative-and-spectroscopy.md) | Relaxometry, QSM, perfusion/ASL, MT, Dixon/CEST, and MR spectroscopy |
-| [Literature](skills/mri-research/references/literature-access.md) | [`literature-access.md`](skills/mri-research/references/literature-access.md) | APIs, API keys, and paper-search MCP servers (arXiv, PubMed, Semantic Scholar, OpenAlex) |
-| [Publishing](skills/mri-research/references/publishing.md) | [`publishing.md`](skills/mri-research/references/publishing.md) | MR journals + author guidelines, LaTeX templates, reporting standards, abstracts |
+| [Quantitative](skills/quantitative-mri/references/quantitative-and-spectroscopy.md) | [`quantitative-and-spectroscopy.md`](skills/quantitative-mri/references/quantitative-and-spectroscopy.md) | Relaxometry, QSM, perfusion/ASL, MT, Dixon/CEST, and MR spectroscopy |
+| [Literature](skills/mri-research-workflow/references/literature-access.md) | [`literature-access.md`](skills/mri-research-workflow/references/literature-access.md) | APIs, API keys, and paper-search MCP servers (arXiv, PubMed, Semantic Scholar, OpenAlex) |
+| [Publishing](skills/mri-research-workflow/references/publishing.md) | [`publishing.md`](skills/mri-research-workflow/references/publishing.md) | MR journals + author guidelines, LaTeX templates, reporting standards, abstracts |
 | [Interpretation](skills/mri-research/references/radiology-primer.md) | [`radiology-primer.md`](skills/mri-research/references/radiology-primer.md) | How MR contrast reads (T1/T2/FLAIR/DWI) — background orientation only |
 
 </details>
@@ -227,7 +226,7 @@ That comparison measures the effect of the skill package. Measuring improvement 
 
 - **Established implementations.** Use the scientific tool's official setup and examples; do not replace missing dependencies with an improvised simulator or solver.
 - **Evidence before claims.** Execution, data consistency, image quality and scientific validity need different checks. Researcher judgment remains essential.
-- **Evaluation and attribution.** [Practical guidance](skills/mri-research/references/evaluation-and-attribution.md) connects claims to task-specific evidence, distinguishes reproduction from independent validation, and checks original-source credit in outputs. These are agent instructions, not guarantees of compliance.
+- **Evaluation and attribution.** [Practical guidance](skills/mri-research-workflow/references/evaluation-and-attribution.md) connects claims to task-specific evidence, distinguishes reproduction from independent validation, and checks original-source credit in outputs. These are agent instructions, not guarantees of compliance.
 - **Checked references.** CI checks structure, version consistency, links and upstream availability; scheduled checks flag archival and drift. Passing CI does not validate scientific conclusions, and some hosts block automated link checks.
 - **Appropriate use.** Image-reading material is research orientation, not clinical diagnosis. Scanner operation needs local validation. External software and datasets retain their own licenses and access requirements.
 

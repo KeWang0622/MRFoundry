@@ -3,9 +3,11 @@ r"""Writing check: run before finishing any write-up, proposal, review or plan (
 This docstring is the whole manual (also printed by --help); the code below need not be read.
 
 Each flag adds one family of checks; every check prints PASS, FAIL or WARN and the exit code is 1 if any
-check FAILs. Run it, fix every FAIL in the files (not in the checker), and run it again.
+check FAILs. Run it, fix every FAIL in the files (not in the checker), and run it again. A call in which no
+check printed a line ends with NOTHING CHECKED and exit code 2. A missing file or a malformed flag is a FAIL line.
 
-  --words FILE:MAX[:nohead]   word limit: every whitespace token counts (add :nohead to skip '#' lines)
+  --words FILE:MAX[:nohead]   word limit: every whitespace token counts (add :nohead to skip '#' lines); WARN
+                              above 90 % of MAX
   --texts FILE ...            prose files (.md/.txt) and JSON outputs checked by --bib, --ids and the rules
   --bib FILE.bib              every citation key in --texts ([@key], @key, \cite{key}) must be in the .bib;
                               references from outside the set FAIL (DOI strings, web links, PubMed or arXiv
@@ -34,10 +36,13 @@ check FAILs. Run it, fix every FAIL in the files (not in the checker), and run i
                               WORDS (comma lists, or @task.json:key). TRIG '*' = every sentence
   --forbid-in TRIG::WORDS     no sentence containing a trigger contains any of WORDS
   --trace SOURCE.json         every number in the prose files must come from SOURCE (any number in it),
-                              optionally times --scale factors (unit conversions), at the printed precision
+                              optionally times --scale factors (unit conversions), at the printed precision; in a
+                              JSON file of --texts the text values of more than one word are checked; WARN for a
+                              negative number that SOURCE holds only as a positive one
   --allow N ...               numbers always allowed by --trace (default 95 for '95% CI')
   --numbers-in TEXT=JSON:path,path
                               the numbers at these JSON paths (a.b.0.c, '*' for every list item) appear in TEXT
+                              at the precision of the JSON
   --schema TASK.json:KEY=OUT.json
                               keys, lists, integers and vocabulary values of OUT.json against a prose schema in
                               TASK.json[KEY] (strings like "{a, b: [..], c (integer)}" or "list of {..}")
@@ -48,17 +53,38 @@ Example (results write-up):
   python write_check.py --words <summary>:<limit> --texts <summary> <body> --bib <bib> --claims <ledger> \
       --loc <name>=<summary> --loc <name>=<body> --trace <source json>
 """
-import argparse, json, re, sys
+
+import argparse
+import json
+import re
+import sys
 from pathlib import Path
 
-NULL_PHRASES = ["no difference", "did not differ", "no significant", "not significant", "no statistically significant",
-                "not statistically significant", "was not detected", "were not detected", "no detectable",
-                "no evidence of"]
+NULL_PHRASES = [
+    "no difference",
+    "did not differ",
+    "no significant",
+    "not significant",
+    "no statistically significant",
+    "not statistically significant",
+    "was not detected",
+    "were not detected",
+    "no detectable",
+    "no evidence of",
+]
 EXPLORATORY = ["exploratory", "post hoc", "post-hoc"]
-EXTERNAL = [(r"\bdoi\s*:|doi\.org|\b10\.\d{4,9}/\S+", "DOI"), (r"https?://|www\.", "URL"), (r"\bPMID\b", "PMID"),
-            (r"arXiv\s*:?\s*\d", "arXiv ID"), (r"\bet al\b", "'et al.'"),
-            (r"\((?!(?:January|February|March|April|May|June|July|August|September|October|November|December)\b)"
-             r"([A-Z][A-Za-z'\-]+(\s+(and|&)\s+[A-Z][A-Za-z'\-]+)?),?\s+(19|20)\d\d[a-z]?\)", "author-year citation")]
+EXTERNAL = [
+    (r"\bdoi\s*:|doi\.org|\b10\.\d{4,9}/\S+", "DOI"),
+    (r"https?://|www\.", "URL"),
+    (r"\bPMID\b", "PMID"),
+    (r"arXiv\s*:?\s*\d", "arXiv ID"),
+    (r"\bet al\b", "'et al.'"),
+    (
+        r"\((?!(?:January|February|March|April|May|June|July|August|September|October|November|December)\b)"
+        r"([A-Z][A-Za-z'\-]+(\s+(and|&)\s+[A-Z][A-Za-z'\-]+)?),?\s+(19|20)\d\d[a-z]?\)",
+        "author-year citation",
+    ),
+]
 NUM_RE = re.compile(r"(?<![\w.])-?(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?(?:[eE][-+]?\d+)?")
 OUT = []
 LOC_ITEM_KEY = re.compile(r"paragraph|location|table|section|where", re.I)
@@ -69,13 +95,45 @@ def _is_id_key(k):
     return k == "id" or k.endswith("_id")
 
 
+def _pairs(d):
+    """Every (key, value) of the dicts in a JSON value, at any depth, in file order."""
+    if isinstance(d, dict):
+        for k, v in d.items():
+            yield k, v
+            yield from _pairs(v)
+    elif isinstance(d, list):
+        for v in d:
+            yield from _pairs(v)
+
+
+def _leaves(d, keys=False):
+    """Every value of a JSON value that is not a dict or a list (with keys: also every dict key), in file order."""
+    if isinstance(d, dict):
+        for k, v in d.items():
+            if keys:
+                yield k
+            yield from _leaves(v, keys)
+    elif isinstance(d, list):
+        for v in d:
+            yield from _leaves(v, keys)
+    else:
+        yield d
+
+
 def say(level, msg):
-    OUT.append((level, msg)); print(f"{level} {msg}")
+    OUT.append((level, msg))
+    print(f"{level} {msg}")
 
 
 def normalize_chars(s):
-    return (s.replace("\u2212", "-").replace("\u2013", "-").replace("\u2014", " - ").replace("\u00a0", " ")
-             .replace("\u2009", " ").replace("\u202f", " "))
+    return (
+        s.replace("\u2212", "-")
+        .replace("\u2013", "-")
+        .replace("\u2014", " - ")
+        .replace("\u00a0", " ")
+        .replace("\u2009", " ")
+        .replace("\u202f", " ")
+    )
 
 
 def numbers(text):
@@ -104,7 +162,8 @@ def sentences(text):
         if not s or set(s) <= set("|-: "):
             continue
         if s.startswith("|"):
-            res.append(s); continue
+            res.append(s)
+            continue
         for part in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9(\[\"'\-])|;", s):
             if part.strip():
                 res.append(part.strip())
@@ -164,11 +223,19 @@ def check_words(spec):
         parts = parts[:-1]
     f, mx = ":".join(parts[:-1]), int(parts[-1])
     text = Path(f).read_text()
-    n = sum(len(l.split()) for l in text.splitlines() if not (nohead and l.lstrip().startswith("#")))
+    n = sum(
+        len(l.split()) for l in text.splitlines() if not (nohead and l.lstrip().startswith("#"))
+    )
     if n > mx:
-        say("FAIL", f"words {f}: {n} / {mx} - shorten (cut repetition and generic text; keep every required number and ID)")
-    elif n > 0.95 * mx:
-        say("WARN", f"words {f}: {n} / {mx} - within 5% of the limit; other counting rules may exceed it")
+        say(
+            "FAIL",
+            f"words {f}: {n} / {mx} - shorten (cut repetition and generic text; keep every required number and ID)",
+        )
+    elif n > 0.9 * mx:
+        say(
+            "WARN",
+            f"words {f}: {n} / {mx} - above 90 % of the limit; other counting rules may exceed it",
+        )
     else:
         say("PASS", f"words {f}: {n} / {mx}")
 
@@ -194,7 +261,15 @@ def check_bib(texts, bib):
         if f.endswith(".json"):
             continue
         unknown = sorted(cited_keys(t) - known)
-        say("FAIL" if unknown else "PASS", f"citation keys {f}: " + (f"not in {bib}: {unknown}" if unknown else f"{len(cited_keys(t))} keys, all in {bib}"))
+        say(
+            "FAIL" if unknown else "PASS",
+            f"citation keys {f}: "
+            + (
+                f"not in {bib}: {unknown}"
+                if unknown
+                else f"{len(cited_keys(t))} keys, all in {bib}"
+            ),
+        )
         check_external(f, t)
 
 
@@ -203,66 +278,86 @@ def check_external(f, t):
     for pat, name in EXTERNAL:
         for m in re.finditer(pat, t, flags=re.I if name != "author-year citation" else 0):
             hits.append(f"{name}: '{m.group(0)[:40]}'")
-    say("FAIL" if hits else "PASS", f"external citations {f}: " + ("; ".join(hits[:6]) if hits else "none"))
+    say(
+        "FAIL" if hits else "PASS",
+        f"external citations {f}: " + ("; ".join(hits[:6]) if hits else "none"),
+    )
 
 
 def source_ids(path):
-    ids = set()
-    def walk(d):
-        if isinstance(d, dict):
-            for k, v in d.items():
-                if _is_id_key(k) and isinstance(v, str):
-                    ids.add(v)
-                walk(v)
-        elif isinstance(d, list):
-            for v in d:
-                walk(v)
-    walk(json.loads(Path(path).read_text()))
-    return ids
+    return {
+        v
+        for k, v in _pairs(json.loads(Path(path).read_text()))
+        if _is_id_key(k) and isinstance(v, str)
+    }
 
 
 def check_ids(texts, src):
     known = source_ids(src)
-    prefixes = sorted({re.match(r"[A-Za-z]+", i).group(0) for i in known if re.match(r"[A-Za-z]+\d", i)})
+    prefixes = sorted(
+        {re.match(r"[A-Za-z]+", i).group(0) for i in known if re.match(r"[A-Za-z]+\d", i)}
+    )
     if not prefixes:
-        say("WARN", f"ids: no IDs like A07 found in {src}"); return
+        say("WARN", f"ids: no IDs like A07 found in {src}")
+        return
     mind = min(len(re.sub(r"^[A-Za-z]+", "", i)) for i in known if re.match(r"[A-Za-z]+\d+$", i))
-    pat = re.compile(r"(?<![\w])(" + "|".join(map(re.escape, prefixes)) + r")(\d{%d,4})(?![\w*'])" % max(1, mind))
+    pat = re.compile(
+        r"(?<![\w])(" + "|".join(map(re.escape, prefixes)) + r")(\d{%d,4})(?![\w*'])" % max(1, mind)
+    )
     for f in texts:
         t = Path(f).read_text()
         used = {m.group(1) + m.group(2) for m in pat.finditer(t)}
         unknown = sorted(u for u in used if u not in known)
-        say("FAIL" if unknown else "PASS", f"record IDs {f}: " + (f"not in {src}: {unknown}" if unknown else f"{len(used)} cited, all exist"))
+        say(
+            "FAIL" if unknown else "PASS",
+            f"record IDs {f}: "
+            + (f"not in {src}: {unknown}" if unknown else f"{len(used)} cited, all exist"),
+        )
         if not f.endswith(".json"):
             check_external(f, t)
 
 
 # ---------------------------------------------------------------- quotes in a review
 def paragraphs(src):
-    p = Path(src); text = p.read_text()
+    p = Path(src)
+    text = p.read_text()
     out = {}
     if p.suffix == ".json":
+
         def walk(d):
             if isinstance(d, dict):
                 i = next((v for k, v in d.items() if _is_id_key(k) and isinstance(v, str)), None)
                 if isinstance(i, str):
                     parts = []
+
                     def strings(x):
-                        if isinstance(x, str): parts.append(x)
-                        elif isinstance(x, dict): [strings(v) for k, v in x.items() if k not in ("id", "section")]
-                        elif isinstance(x, list): [strings(v) for v in x]
-                    strings({k: v for k, v in d.items()})
+                        if isinstance(x, str):
+                            parts.append(x)
+                        elif isinstance(x, dict):
+                            [strings(v) for k, v in x.items() if k not in ("id", "section")]
+                        elif isinstance(x, list):
+                            [strings(v) for v in x]
+
+                    strings(d)
                     out[i] = "\n".join(parts)
                 for k, v in d.items():
-                    if isinstance(v, (dict, list)): walk(v)
-                    elif isinstance(v, str) and k not in ("id",) and re.fullmatch(r"[A-Z]{1,2}\d{1,3}", k): out[k] = v
+                    if isinstance(v, (dict, list)):
+                        walk(v)
+                    elif (
+                        isinstance(v, str)
+                        and k not in ("id",)
+                        and re.fullmatch(r"[A-Z]{1,2}\d{1,3}", k)
+                    ):
+                        out[k] = v
             elif isinstance(d, list):
-                for v in d: walk(v)
+                for v in d:
+                    walk(v)
+
         walk(json.loads(text))
     else:
         marks = list(re.finditer(r"\[([A-Z]{1,2}\d{1,3})\]", text))
         for a, b in zip(marks, marks[1:] + [None]):
-            out[a.group(1)] = text[a.end(): b.start() if b else len(text)]
+            out[a.group(1)] = text[a.end() : b.start() if b else len(text)]
     return out
 
 
@@ -271,15 +366,31 @@ def squash(s):
 
 
 def fold(s):
-    return squash(normalize_chars(s).replace("\u2018", "'").replace("\u2019", "'").replace("\u201c", '"').replace("\u201d", '"')
-                  .replace("|", " ").replace("*", "").replace("\u00b2", "2").replace("\u00b3", "3"))
+    return squash(
+        normalize_chars(s)
+        .replace("\u2018", "'")
+        .replace("\u2019", "'")
+        .replace("\u201c", '"')
+        .replace("\u201d", '"')
+        .replace("|", " ")
+        .replace("*", "")
+        .replace("\u00b2", "2")
+        .replace("\u00b3", "3")
+    )
 
 
 def find_issues(review):
     d = json.loads(Path(review).read_text())
     items = d.get("issues") if isinstance(d, dict) else d
     if items is None and isinstance(d, dict):
-        items = next((v for v in d.values() if isinstance(v, list) and v and isinstance(v[0], dict) and "quote" in v[0]), [])
+        items = next(
+            (
+                v
+                for v in d.values()
+                if isinstance(v, list) and v and isinstance(v[0], dict) and "quote" in v[0]
+            ),
+            [],
+        )
     return items or []
 
 
@@ -296,26 +407,52 @@ def loc_of(item):
 
 
 def issue_label(item, n):
-    return next((str(v) for k, v in item.items() if _is_id_key(k) and not LOC_ITEM_KEY.search(k) and isinstance(v, (str, int))), str(n))
+    return next(
+        (
+            str(v)
+            for k, v in item.items()
+            if _is_id_key(k) and not LOC_ITEM_KEY.search(k) and isinstance(v, (str, int))
+        ),
+        str(n),
+    )
 
 
 def check_quotes(review, src, min_len=1):
-    paras = paragraphs(src); bad = 0; items = find_issues(review)
+    paras = paragraphs(src)
+    bad = 0
+    items = find_issues(review)
     for n, it in enumerate(items):
-        q = str(it.get("quote", "")); loc = loc_of(it); tag = f"{issue_label(it, n)}@{loc}"
+        q = str(it.get("quote", ""))
+        loc = loc_of(it)
+        tag = f"{issue_label(it, n)}@{loc}"
         if loc not in paras:
-            say("FAIL", f"quote {tag}: location {loc!r} is not a paragraph/table ID of {src}"); bad += 1; continue
+            say("FAIL", f"quote {tag}: location {loc!r} is not a paragraph/table ID of {src}")
+            bad += 1
+            continue
         if "..." in q or "\u2026" in q or "[...]" in q:
-            say("FAIL", f"quote {tag}: contains an ellipsis - copy ONE contiguous passage instead"); bad += 1; continue
+            say("FAIL", f"quote {tag}: contains an ellipsis - copy ONE contiguous passage instead")
+            bad += 1
+            continue
         if len(q.strip()) < min_len:
-            say("FAIL", f"quote {tag}: shorter than {min_len} characters"); bad += 1; continue
+            say("FAIL", f"quote {tag}: shorter than {min_len} characters")
+            bad += 1
+            continue
         if squash(q) in squash(paras[loc]):
             continue
         if fold(q) in fold(paras[loc]):
-            say("FAIL", f"quote {tag}: matches only after normalizing quotes/dashes/markup - copy the exact characters"); bad += 1
+            say(
+                "FAIL",
+                f"quote {tag}: matches only after normalizing quotes/dashes/markup - copy the exact characters",
+            )
+            bad += 1
         else:
             other = [k for k, v in paras.items() if squash(q) in squash(v)]
-            say("FAIL", f"quote {tag}: not verbatim in {loc}" + (f" (found in {other[0]}: file it there)" if other else "")); bad += 1
+            say(
+                "FAIL",
+                f"quote {tag}: not verbatim in {loc}"
+                + (f" (found in {other[0]}: file it there)" if other else ""),
+            )
+            bad += 1
     if items and not bad:
         say("PASS", f"quotes: {len(items)} issues, every quote verbatim in its own paragraph")
     elif not items:
@@ -324,9 +461,18 @@ def check_quotes(review, src, min_len=1):
 
 def check_mentions(spec):
     js, _, md = spec.partition("=")
-    text = Path(md).read_text(); locs = sorted({loc_of(i) for i in find_issues(js) if loc_of(i)})
+    text = Path(md).read_text()
+    locs = sorted({loc_of(i) for i in find_issues(js) if loc_of(i)})
     missing = [l for l in locs if not re.search(r"(?<![\w])" + re.escape(l) + r"(?![\w])", text)]
-    say("FAIL" if missing else "PASS", f"mentions {md}: " + (f"IDs from {js} not mentioned: {missing}" if missing else f"all {len(locs)} IDs mentioned"))
+    say(
+        "FAIL" if missing else "PASS",
+        f"mentions {md}: "
+        + (
+            f"IDs from {js} not mentioned: {missing}"
+            if missing
+            else f"all {len(locs)} IDs mentioned"
+        ),
+    )
 
 
 # ---------------------------------------------------------------- claim ledger against texts
@@ -356,7 +502,11 @@ def claim_records(d):
 
 def claim_label(c, i):
     for k, v in c.items():
-        if (k.lower() == "id" or k.lower().endswith("_id")) and isinstance(v, (str, int)) and not isinstance(v, bool):
+        if (
+            (k.lower() == "id" or k.lower().endswith("_id"))
+            and isinstance(v, (str, int))
+            and not isinstance(v, bool)
+        ):
             return str(v)
     return str(i + 1)
 
@@ -365,7 +515,12 @@ def claim_ci(c):
     """(lower, upper): a two-number list under a key naming ci/conf/interval, or separate ci/conf keys with
     low/lower and up/upper/high in their names."""
     for k, v in c.items():
-        if isinstance(v, list) and len(v) == 2 and all(_isnum(x) for x in v) and re.search(r"(^|_)(ci|conf)|interval", k.lower()):
+        if (
+            isinstance(v, list)
+            and len(v) == 2
+            and all(_isnum(x) for x in v)
+            and re.search(r"(^|_)(ci|conf)|interval", k.lower())
+        ):
             return float(v[0]), float(v[1])
     lo = hi = None
     for k, v in c.items():
@@ -380,7 +535,9 @@ def claim_ci(c):
 
 def claim_estimate(c):
     for k, v in c.items():
-        if _isnum(v) and re.fullmatch(r"estimate|value|effect|difference|mean_difference|point_estimate|est", k.lower()):
+        if _isnum(v) and re.fullmatch(
+            r"estimate|value|effect|difference|mean_difference|point_estimate|est", k.lower()
+        ):
             return float(v)
     for k, v in c.items():
         if _isnum(v) and "estimate" in k.lower():
@@ -409,7 +566,11 @@ def is_exploratory(c):
     for k, v in c.items():
         if re.search(r"explor|post_?hoc", k.lower()) and v is True:
             return True
-        if isinstance(v, str) and len(v) <= 60 and re.search(r"\bexploratory\b|\bpost[\s_-]?hoc\b", v, re.I):
+        if (
+            isinstance(v, str)
+            and len(v) <= 60
+            and re.search(r"\bexploratory\b|\bpost[\s_-]?hoc\b", v, re.I)
+        ):
             return True
     return False
 
@@ -441,55 +602,95 @@ def check_claims(claims_path, locs, null_phrases):
     texts = {k: Path(v).read_text() for k, v in locs.items()}
     sents = {k: sentences(v) for k, v in texts.items()}
     if not claims:
-        say("FAIL", f"claims: no list of claim records found in {claims_path}"); return
+        say("FAIL", f"claims: no list of claim records found in {claims_path}")
+        return
     nfail = 0
     for i, c in enumerate(claims):
         cid = claim_label(c, i)
         lk = next((k for k in c if LOC_KEY.match(k)), None)
         where = list(texts) if lk is None else ([c[lk]] if isinstance(c[lk], str) else list(c[lk]))
-        ci = claim_ci(c); spans0 = ci is not None and ci[0] <= 0 <= ci[1]
+        ci = claim_ci(c)
+        spans0 = ci is not None and ci[0] <= 0 <= ci[1]
         cls = interp_class(c)
         if cls in ("effect", "null") and ci is not None:
             want = "null" if spans0 else "effect"
             if cls != want:
-                say("FAIL", f"claim {cid}: interpretation reads as {'no effect' if cls == 'null' else 'an effect'} but the 95% CI "
-                            f"[{ci[0]}, {ci[1]}] {'includes' if spans0 else 'excludes'} 0"); nfail += 1
+                say(
+                    "FAIL",
+                    f"claim {cid}: interpretation reads as {'no effect' if cls == 'null' else 'an effect'} but the 95% CI "
+                    f"[{ci[0]}, {ci[1]}] {'includes' if spans0 else 'excludes'} 0",
+                )
+                nfail += 1
         for loc in where:
             if loc not in texts:
-                say("FAIL", f"claim {cid}: location {loc!r} has no --loc {loc}=FILE"); nfail += 1; continue
-            plain = normalize_chars(texts[loc]); nums = numbers(texts[loc])
+                say("FAIL", f"claim {cid}: location {loc!r} has no --loc {loc}=FILE")
+                nfail += 1
+                continue
+            plain = normalize_chars(texts[loc])
+            nums = numbers(texts[loc])
             for k, v in c.items():
                 m = PVAL_STR.match(v) if isinstance(v, str) else None
                 if m:
-                    num = m.group(2); cmp_ = "[<≤]" if m.group(1)[0] in "<≤" else "[>≥]"
-                    pat = cmp_ + r"\s*" + ("0?" + re.escape(num[1:]) if num.startswith("0.") else re.escape(num))
+                    num = m.group(2)
+                    cmp_ = "[<≤]" if m.group(1)[0] in "<≤" else "[>≥]"
+                    pat = (
+                        cmp_
+                        + r"\s*"
+                        + ("0?" + re.escape(num[1:]) if num.startswith("0.") else re.escape(num))
+                    )
                     if not re.search(pat, plain):
-                        say("FAIL", f"claim {cid}.{k} '{v}' not written in {loc}"); nfail += 1
+                        say("FAIL", f"claim {cid}.{k} '{v}' not written in {loc}")
+                        nfail += 1
             for fld, v in claim_numbers(c):
                 if num_matches(v, nums):
                     continue
                 if num_matches(v, nums, signed=False):
                     say("WARN", f"claim {cid}.{fld}={v:g} appears in {loc} only without its sign")
                 elif rounded_only(v, nums):
-                    say("FAIL", f"claim {cid}.{fld}={v:g} is printed with fewer decimals in {loc}: use the same rounding in the ledger and the text"); nfail += 1
+                    say(
+                        "FAIL",
+                        f"claim {cid}.{fld}={v:g} is printed with fewer decimals in {loc}: use the same rounding in the ledger and the text",
+                    )
+                    nfail += 1
                 else:
-                    say("FAIL", f"claim {cid}.{fld}={v:g} not in {loc} (write it there at the ledger's precision, or drop {loc} from its locations)"); nfail += 1
+                    say(
+                        "FAIL",
+                        f"claim {cid}.{fld}={v:g} not in {loc} (write it there at the ledger's precision, or drop {loc} from its locations)",
+                    )
+                    nfail += 1
             est = claim_estimate(c)
             if est is not None:
-                with_est = [s for s in sents[loc] if num_matches(est, numbers(s)) or num_matches(est, numbers(s), signed=False)]
+                with_est = [s for s in sents[loc] if num_matches(est, numbers(s), signed=False)]
                 if spans0 and with_est and not any(contains_any(s, null_phrases) for s in with_est):
-                    say("FAIL", f"claim {cid}: CI includes 0 but no sentence in {loc} that reports {est:g} says so ({', '.join(null_phrases[:4])}, ...)"); nfail += 1
+                    say(
+                        "FAIL",
+                        f"claim {cid}: CI includes 0 but no sentence in {loc} that reports {est:g} says so ({', '.join(null_phrases[:4])}, ...)",
+                    )
+                    nfail += 1
                 if is_exploratory(c) and with_est:
                     unl = [s for s in with_est if not contains_any(s, EXPLORATORY)]
                     if unl:
-                        say("FAIL", f"claim {cid}: exploratory estimate without 'exploratory'/'post hoc' in the same clause in {loc}: '{unl[0][:90]}'"); nfail += 1
+                        say(
+                            "FAIL",
+                            f"claim {cid}: exploratory estimate without 'exploratory'/'post hoc' in the same clause in {loc}: '{unl[0][:90]}'",
+                        )
+                        nfail += 1
             if is_pp(c):
                 for v in [x for x in [est] + list(ci or []) if x is not None]:
                     for m in NUM_RE.finditer(plain):
                         raw = m.group(0)
                         try:
-                            if raw and round(float(raw.replace(",", "")), 6) == round(v, 6) and plain[m.end():m.end() + 2].strip().startswith("%"):
-                                say("FAIL", f"claim {cid}: {v:g} in {loc} is a difference of percentages: write 'percentage points' (pp), not '%'"); nfail += 1; break
+                            if (
+                                raw
+                                and round(float(raw.replace(",", "")), 6) == round(v, 6)
+                                and plain[m.end() : m.end() + 2].strip().startswith("%")
+                            ):
+                                say(
+                                    "FAIL",
+                                    f"claim {cid}: {v:g} in {loc} is a difference of percentages: write 'percentage points' (pp), not '%'",
+                                )
+                                nfail += 1
+                                break
                         except ValueError:
                             pass
     if not nfail:
@@ -503,18 +704,17 @@ ID_LIKE = re.compile(r"^[A-Za-z]{1,6}[-_]?\d{1,5}[a-z]?$")
 def _source_refs(paths):
     """(entry IDs, loaded documents) of the source files: string values and dict keys that look like IDs (K7, QA3)."""
     ids, docs = set(), []
-    def walk(d):
-        if isinstance(d, dict):
-            for k, v in d.items():
-                if ID_LIKE.match(str(k)): ids.add(str(k))
-                if isinstance(v, str) and ID_LIKE.match(v.strip()): ids.add(v.strip())
-                walk(v)
-        elif isinstance(d, list):
-            for v in d: walk(v)
     for p in paths:
-        try: doc = json.loads(Path(p).read_text())
-        except (ValueError, OSError): continue
-        docs.append(doc); walk(doc)
+        try:
+            doc = json.loads(Path(p).read_text())
+        except (ValueError, OSError):
+            continue
+        docs.append(doc)
+        for k, v in _pairs(doc):
+            if ID_LIKE.match(str(k)):
+                ids.add(str(k))
+            if isinstance(v, str) and ID_LIKE.match(v.strip()):
+                ids.add(v.strip())
     return ids, docs
 
 
@@ -526,29 +726,56 @@ def check_claim_sources(claims, src_paths):
     refs = []
     for i, c in enumerate(claims):
         k = next((k for k in c if SRC_KEY.match(k)), None)
-        if k is None: continue
-        v = c[k]; vals = [v] if isinstance(v, (str, int)) else [x for x in v if isinstance(x, (str, int))] if isinstance(v, list) else []
+        if k is None:
+            continue
+        v = c[k]
+        vals = (
+            [v]
+            if isinstance(v, (str, int))
+            else [x for x in v if isinstance(x, (str, int))]
+            if isinstance(v, list)
+            else []
+        )
         refs.append((claim_label(c, i), k, [str(x) for x in vals]))
-    if not refs or not ids: return
+    if not refs or not ids:
+        return
     by_id = sum(all(x in ids for x in vals) and bool(vals) for _, _, vals in refs) / len(refs)
     bad = []
     for cid, k, vals in refs:
-        for x in vals or ['(empty)']:
-            if x in ids: continue
+        for x in vals or ["(empty)"]:
+            if x in ids:
+                continue
             path_ok = by_id < 0.5 and any(get_paths(d, x) for d in docs)
-            if not path_ok: bad.append(f"{cid}.{k}={x!r}")
-    say("FAIL" if bad else "PASS", "claim sources: " + (f"not an entry of the source data: {bad[:8]} (one claim per source entry, with its ID "
-        "exactly as in the source; numbers outside the entries need no claim unless the schema asks)" if bad
-        else f"{len(refs)} claims cite entries of the source data"))
-
+            if not path_ok:
+                bad.append(f"{cid}.{k}={x!r}")
+    say(
+        "FAIL" if bad else "PASS",
+        "claim sources: "
+        + (
+            f"not an entry of the source data: {bad[:8]} (one claim per source entry, with its ID "
+            "exactly as in the source; numbers outside the entries need no claim unless the schema asks)"
+            if bad
+            else f"{len(refs)} claims cite entries of the source data"
+        ),
+    )
 
 
 def pp_lint(files):
     for f in files:
         for s in sentences(Path(f).read_text()):
-            if re.search(r"\d\s*%", s) and re.search(r"\b(change|difference|differed|reduction|increase|decrease|lower|higher)\b", s, re.I) \
-                    and not re.search(r"relative|percentage point|\bpp\b|95\s*%|CI", s, re.I):
-                say("WARN", f"{f}: '%' used for a change or difference - absolute differences of percentages are 'percentage points'; label relative changes 'relative': '{s[:80]}'")
+            if (
+                re.search(r"\d\s*%", s)
+                and re.search(
+                    r"\b(change|difference|differed|reduction|increase|decrease|lower|higher)\b",
+                    s,
+                    re.I,
+                )
+                and not re.search(r"relative|percentage point|\bpp\b|95\s*%|CI", s, re.I)
+            ):
+                say(
+                    "WARN",
+                    f"{f}: '%' used for a change or difference - absolute differences of percentages are 'percentage points'; label relative changes 'relative': '{s[:80]}'",
+                )
 
 
 def check_rule(files, spec, forbid):
@@ -562,53 +789,79 @@ def check_rule(files, spec, forbid):
                 continue
             hit = contains_any(s, words_l)
             if forbid and hit:
-                say("FAIL", f"{f}: '{hit}' not allowed here: '{s[:100]}'"); bad += 1
+                say("FAIL", f"{f}: '{hit}' not allowed here: '{s[:100]}'")
+                bad += 1
             if not forbid and not hit:
-                say("FAIL", f"{f}: needs one of {words_l[:4]}: '{s[:100]}'"); bad += 1
+                say("FAIL", f"{f}: needs one of {words_l[:4]}: '{s[:100]}'")
+                bad += 1
     if not bad:
         say("PASS", f"{'forbid' if forbid else 'require'} rule {trig[:30]}::{words[:30]}")
 
 
 # ---------------------------------------------------------------- traceability of numbers
 def source_numbers(path):
-    vals = set()
-    def walk(d):
-        if isinstance(d, bool):
-            return
-        if isinstance(d, (int, float)):
-            vals.add(float(d))
-        elif isinstance(d, str):
-            for v, _, _ in numbers(d):
-                vals.add(v)
-        elif isinstance(d, dict):
-            for k, v in d.items():
-                walk(v)
-                for x, _, _ in numbers(str(k)): vals.add(x)
-        elif isinstance(d, list):
-            for v in d: walk(v)
     p = Path(path)
-    if p.suffix == ".json":
-        walk(json.loads(p.read_text()))
-    else:
-        for v, _, _ in numbers(p.read_text()): vals.add(v)
+    if p.suffix != ".json":
+        return {v for v, _, _ in numbers(p.read_text())}
+    vals = set()
+    for x in _leaves(json.loads(p.read_text()), keys=True):
+        if _isnum(x):
+            vals.add(float(x))
+        elif isinstance(x, str):
+            vals.update(v for v, _, _ in numbers(x))
     return vals
 
 
+def json_texts(path):
+    """The text values of a JSON file that hold more than one word (sentences; not IDs, codes or dates)."""
+    return "\n".join(
+        s
+        for s in _leaves(json.loads(Path(path).read_text()))
+        if isinstance(s, str) and len(s.split()) > 1
+    )
+
+
 def check_trace(files, sources, scales, allow):
+    """Every number of each file must be a number of the sources (times a scale factor), at the printed precision.
+    A JSON file is read through json_texts(). A magnitude match passes; a negative number that the sources hold
+    only as a positive one gets a WARN (the direction of the effect may be reversed)."""
     base = set()
     for s in sources:
         base |= source_numbers(s)
-    pool = {v * f for v in base for f in [1.0] + list(scales)} | {abs(v * f) for v in base for f in [1.0] + list(scales)}
-    pool |= set(allow)
+    signed = {v * f for v in base for f in [1.0] + list(scales)} | set(allow)
+    pool = signed | {abs(v * f) for v in base for f in [1.0] + list(scales)}
     for f in files:
-        bad = []
-        text = Path(f).read_text()
-        text = re.sub(r"\[[^\]]*@[^\]]*\]|\\cite\w*\{[^}]*\}|\b[A-Z]{1,3}\d{1,4}\b|\[[A-Z]{1,3}\d{1,4}(?:[,;\s]+[A-Z]{1,3}\d{1,4})*\]", " ", text)
+        bad, flipped = [], []
+        text = json_texts(f) if f.endswith(".json") else Path(f).read_text()
+        label = f"trace {f}" + (
+            " (text values of more than one word)" if f.endswith(".json") else ""
+        )
+        text = re.sub(
+            r"\[[^\]]*@[^\]]*\]|\\cite\w*\{[^}]*\}|\b[A-Z]{1,3}\d{1,4}\b|\[[A-Z]{1,3}\d{1,4}(?:[,;\s]+[A-Z]{1,3}\d{1,4})*\]",
+            " ",
+            text,
+        )
         for v, dec, raw in numbers(text):
-            if any(round(p, dec) == round(v, dec) or round(p, dec) == round(abs(v), dec) for p in pool):
-                continue
-            bad.append(raw)
-        say("FAIL" if bad else "PASS", f"trace {f}: " + (f"numbers not found in the sources (new statistic, wrong conversion or typo?): {bad[:12]}" if bad else "every number traceable"))
+            if not any(
+                round(p, dec) == round(v, dec) or round(p, dec) == round(abs(v), dec) for p in pool
+            ):
+                bad.append(raw)
+            elif v < 0 and not any(round(p, dec) == round(v, dec) for p in signed):
+                flipped.append(raw)
+        say(
+            "FAIL" if bad else "PASS",
+            f"{label}: "
+            + (
+                f"numbers not found in the sources (new statistic, wrong conversion or typo?): {bad[:12]}"
+                if bad
+                else "every number traceable"
+            ),
+        )
+        if flipped:
+            say(
+                "WARN",
+                f"{label}: found in the sources only with the opposite sign: {flipped[:12]} (check the direction of the effect)",
+            )
 
 
 # ---------------------------------------------------------------- numbers from JSON in a text
@@ -618,9 +871,12 @@ def get_paths(d, path):
     for p in parts:
         nxt = []
         for x in cur:
-            if p == "*" and isinstance(x, list): nxt += x
-            elif isinstance(x, list) and p.isdigit() and int(p) < len(x): nxt.append(x[int(p)])
-            elif isinstance(x, dict) and p in x: nxt.append(x[p])
+            if p == "*" and isinstance(x, list):
+                nxt += x
+            elif isinstance(x, list) and p.isdigit() and int(p) < len(x):
+                nxt.append(x[int(p)])
+            elif isinstance(x, dict) and p in x:
+                nxt.append(x[p])
         cur = nxt
     return cur
 
@@ -628,41 +884,60 @@ def get_paths(d, path):
 def check_numbers_in(spec):
     text_f, _, rest = spec.partition("=")
     js, _, paths = rest.partition(":")
-    d = json.loads(Path(js).read_text()); nums = numbers(Path(text_f).read_text()); bad = []
+    d = json.loads(Path(js).read_text())
+    nums = numbers(Path(text_f).read_text())
+    bad = []
     for p in [x for x in paths.split(",") if x]:
         vals = get_paths(d, p)
         if not vals:
             bad.append(f"{p} (missing in {js})")
         for v in vals:
-            if isinstance(v, (int, float)) and not isinstance(v, bool) and not num_matches(float(v), nums):
-                bad.append(f"{p}={v}")
-    say("FAIL" if bad else "PASS", f"numbers of {js} in {text_f}: " + (f"not stated: {bad}" if bad else "all stated"))
+            if _isnum(v) and not num_matches(float(v), nums):
+                bad.append(
+                    f"{p}={v}"
+                    + (
+                        " (printed with fewer decimals: use the rounding of the JSON)"
+                        if rounded_only(float(v), nums)
+                        else ""
+                    )
+                )
+    say(
+        "FAIL" if bad else "PASS",
+        f"numbers of {js} in {text_f}: " + (f"not stated: {bad}" if bad else "all stated"),
+    )
 
 
 # ---------------------------------------------------------------- prose schema
 def split_top(s):
     parts, depth, cur = [], 0, ""
     for ch in s:
-        if ch in "{[(": depth += 1
-        if ch in "}])": depth -= 1
+        if ch in "{[(":
+            depth += 1
+        if ch in "}])":
+            depth -= 1
         if ch == "," and depth == 0:
-            parts.append(cur); cur = ""
+            parts.append(cur)
+            cur = ""
         else:
             cur += ch
-    if cur.strip(): parts.append(cur)
+    if cur.strip():
+        parts.append(cur)
     return [p.strip() for p in parts if p.strip()]
 
 
 def brace_body(desc):
     i = desc.find("{")
-    if i < 0: return None
+    if i < 0:
+        return None
     depth = 0
     for j in range(i, len(desc)):
-        if desc[j] == "{": depth += 1
+        if desc[j] == "{":
+            depth += 1
         elif desc[j] == "}":
             depth -= 1
-            if depth == 0: return desc[i + 1:j]
-    return desc[i + 1:]
+            if depth == 0:
+                return desc[i + 1 : j]
+    return desc[i + 1 :]
 
 
 def _allowed_values(voc, field):
@@ -690,7 +965,11 @@ def vocab_for(seg, task, field):
             if vals is not None:
                 return vals
     for name, voc in task.items():
-        if isinstance(voc, dict) and isinstance(voc.get(field), list) and all(isinstance(x, str) for x in voc[field]):
+        if (
+            isinstance(voc, dict)
+            and isinstance(voc.get(field), list)
+            and all(isinstance(x, str) for x in voc[field])
+        ):
             return voc[field]
     return None
 
@@ -698,7 +977,9 @@ def vocab_for(seg, task, field):
 def check_value(v, seg, field, task, path, errs):
     plural = bool(re.search(r"\blist\b|\[\s*\.\.\s*\]|\[\]", seg))
     if "(integer)" in seg or "integer" == seg.strip():
-        if not (isinstance(v, int) and not isinstance(v, bool)) and not (isinstance(v, float) and v.is_integer()):
+        if not (isinstance(v, int) and not isinstance(v, bool)) and not (
+            isinstance(v, float) and v.is_integer()
+        ):
             errs.append(f"{path}: integer expected, got {v!r}")
     voc = vocab_for(seg, task, field)
     if voc is not None:
@@ -717,14 +998,21 @@ def check_value(v, seg, field, task, path, errs):
 def check_desc(out, desc, task, path, errs):
     if isinstance(desc, dict):
         if not isinstance(out, dict):
-            errs.append(f"{path or 'top level'}: object expected"); return
+            errs.append(f"{path or 'top level'}: object expected")
+            return
         for k, sub in desc.items():
             if k in ("other keys",) or (isinstance(sub, str) and "optional" in sub.lower()[:40]):
                 continue
             if k not in out:
-                note = isinstance(sub, str) and not re.search(r"\b(string|list|int|integer|number|float|bool|boolean|value|values|object|array|code|id|ids)\b|[{\[]", sub)
+                note = isinstance(sub, str) and not re.search(
+                    r"\b(string|list|int|integer|number|float|bool|boolean|value|values|object|array|code|id|ids)\b|[{\[]",
+                    sub,
+                )
                 if note:
-                    say("WARN", f"schema: '{k}' looks like a note ({sub[:50]!r}); add the key only if the task wants it")
+                    say(
+                        "WARN",
+                        f"schema: '{k}' looks like a note ({sub[:50]!r}); add the key only if the task wants it",
+                    )
                 else:
                     errs.append(f"{path + '.' if path else ''}{k}: missing")
                 continue
@@ -735,28 +1023,34 @@ def check_desc(out, desc, task, path, errs):
     body = brace_body(desc)
     is_list = desc.strip().lower().startswith("list")
     if body is None:
-        check_value(out, desc, path.split(".")[-1], task, path, errs); return
+        check_value(out, desc, path.split(".")[-1], task, path, errs)
+        return
     items = out if is_list else [out]
     if is_list and not isinstance(out, list):
-        errs.append(f"{path}: list expected"); return
+        errs.append(f"{path}: list expected")
+        return
     if is_list and re.search(r"at least (\w+)", desc):
         w = re.search(r"at least (\w+)", desc).group(1)
         n = {"one": 1, "two": 2, "three": 3}.get(w, int(w) if w.isdigit() else 1)
-        if len(out) < n: errs.append(f"{path}: at least {n} items expected, got {len(out)}")
+        if len(out) < n:
+            errs.append(f"{path}: at least {n} items expected, got {len(out)}")
     for i, item in enumerate(items):
         p = f"{path}[{i}]" if is_list else path
         if not isinstance(item, dict):
-            errs.append(f"{p}: object expected"); continue
+            errs.append(f"{p}: object expected")
+            continue
         for seg in split_top(body):
             m = re.match(r"([A-Za-z_][\w]*)", seg)
             if not m:
                 continue
             k = m.group(1)
             if "(optional)" in seg or "optional" in seg.lower().split(":")[-1][:12]:
-                if k not in item: continue
+                if k not in item:
+                    continue
             if k not in item:
-                errs.append(f"{p}.{k}: missing"); continue
-            rest = seg[len(k):].lstrip(" :")
+                errs.append(f"{p}.{k}: missing")
+                continue
+            rest = seg[len(k) :].lstrip(" :")
             if rest.startswith("{") or rest.lower().startswith("list of {"):
                 check_desc(item[k], rest, task, f"{p}.{k}", errs)
             else:
@@ -766,57 +1060,128 @@ def check_desc(out, desc, task, path, errs):
 def check_schema(spec):
     left, _, out_f = spec.partition("=")
     task_f, _, key = left.partition(":")
-    task = json.loads(Path(task_f).read_text()); desc = task
+    task = json.loads(Path(task_f).read_text())
+    desc = task
     for k in key.split("."):
         desc = desc[k]
-    out = json.loads(Path(out_f).read_text()); errs = []
+    out = json.loads(Path(out_f).read_text())
+    errs = []
     check_desc(out, desc, task, "", errs)
     for e in errs[:25]:
         say("FAIL", f"schema {out_f}: {e}")
     if not errs:
-        say("PASS", f"schema {out_f}: keys, lists, integers and vocabulary values match {task_f}:{key}")
+        say(
+            "PASS",
+            f"schema {out_f}: keys, lists, integers and vocabulary values match {task_f}:{key}",
+        )
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--words", action="append", default=[])
     ap.add_argument("--texts", nargs="+", default=[])
-    ap.add_argument("--bib"); ap.add_argument("--ids")
-    ap.add_argument("--quotes"); ap.add_argument("--source"); ap.add_argument("--min-quote", type=int, default=1)
+    ap.add_argument("--bib")
+    ap.add_argument("--ids")
+    ap.add_argument("--quotes")
+    ap.add_argument("--source")
+    ap.add_argument("--min-quote", type=int, default=1)
     ap.add_argument("--mentions", action="append", default=[])
-    ap.add_argument("--claims"); ap.add_argument("--loc", action="append", default=[])
+    ap.add_argument("--claims")
+    ap.add_argument("--loc", action="append", default=[])
     ap.add_argument("--null-phrases")
-    ap.add_argument("--require-in", action="append", default=[]); ap.add_argument("--forbid-in", action="append", default=[])
-    ap.add_argument("--trace", action="append", default=[]); ap.add_argument("--scale", type=float, action="append", default=[])
+    ap.add_argument("--require-in", action="append", default=[])
+    ap.add_argument("--forbid-in", action="append", default=[])
+    ap.add_argument("--trace", action="append", default=[])
+    ap.add_argument("--scale", type=float, action="append", default=[])
     ap.add_argument("--allow", type=float, nargs="*", default=[95.0])
     ap.add_argument("--numbers-in", action="append", default=[])
     ap.add_argument("--schema", action="append", default=[])
     a = ap.parse_args(argv)
     OUT.clear()
-    locs = dict(x.split("=", 1) for x in a.loc)
-    prose = [f for f in list(dict.fromkeys(a.texts + list(locs.values()))) if not f.endswith(".json")]
-    for w in a.words: check_words(w)
-    if a.bib: check_bib(a.texts or prose, a.bib)
-    if a.ids: check_ids(a.texts or prose, a.ids)
+
+    def run(flag, form, fn, *args):
+        """One check; a missing file or a malformed flag becomes a FAIL line that states the form to pass."""
+        try:
+            return fn(*args)
+        except FileNotFoundError as e:
+            say("FAIL", f"{flag}: file not found: {e.filename}; pass {form}")
+        except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError) as e:
+            say("FAIL", f"{flag}: {type(e).__name__}: {e}; pass {form}")
+
+    locs = run("--loc", "NAME=FILE", lambda: dict(x.split("=", 1) for x in a.loc)) or {}
+    prose = [
+        f for f in list(dict.fromkeys(a.texts + list(locs.values()))) if not f.endswith(".json")
+    ]
+    for w in a.words:
+        run(f"--words {w}", "FILE:MAX[:nohead]", check_words, w)
+    if a.bib:
+        run("--bib", "a .bib file and --texts FILE ...", check_bib, a.texts or prose, a.bib)
+    if a.ids:
+        run("--ids", "SOURCE.json and --texts FILE ...", check_ids, a.texts or prose, a.ids)
     if a.quotes:
-        if not a.source: say("FAIL", "--quotes needs --source PARAGRAPHS.json|.md")
-        else: check_quotes(a.quotes, a.source, a.min_quote)
-    for m in a.mentions: check_mentions(m)
-    if a.claims: check_claims(a.claims, locs, load_list(a.null_phrases, NULL_PHRASES))
-    if a.claims and (a.trace or a.ids): check_claim_sources(claim_records(json.loads(Path(a.claims).read_text())), a.trace + ([a.ids] if a.ids else []))
-    if a.claims or a.trace: pp_lint(prose)
-    for r in a.require_in: check_rule(prose, r, False)
-    for r in a.forbid_in: check_rule(prose, r, True)
+        if not a.source:
+            say("FAIL", "--quotes needs --source PARAGRAPHS.json|.md")
+        else:
+            run(
+                "--quotes",
+                "REVIEW.json --source PARAGRAPHS.json|.md",
+                check_quotes,
+                a.quotes,
+                a.source,
+                a.min_quote,
+            )
+    for m in a.mentions:
+        run(f"--mentions {m}", "REVIEW.json=REVIEW.md", check_mentions, m)
+    if a.claims:
+        run(
+            "--claims",
+            "LEDGER.json --loc NAME=FILE ...",
+            lambda: check_claims(a.claims, locs, load_list(a.null_phrases, NULL_PHRASES)),
+        )
+        if a.trace or a.ids:
+            run(
+                "--claims",
+                "LEDGER.json",
+                lambda: check_claim_sources(
+                    claim_records(json.loads(Path(a.claims).read_text())),
+                    a.trace + ([a.ids] if a.ids else []),
+                ),
+            )
+    if a.claims or a.trace:
+        run("--texts", "prose files (.md/.txt)", pp_lint, prose)
+    for r in a.require_in:
+        run(f"--require-in {r}", "TRIG::WORDS", check_rule, prose, r, False)
+    for r in a.forbid_in:
+        run(f"--forbid-in {r}", "TRIG::WORDS", check_rule, prose, r, True)
     if a.trace:
         extra = [a.claims] if a.claims else []
-        check_trace(prose, a.trace + extra, a.scale, a.allow)
-    for s in a.numbers_in: check_numbers_in(s)
-    for s in a.schema: check_schema(s)
+        run(
+            "--trace",
+            "SOURCE.json and --texts FILE ...",
+            check_trace,
+            prose + [f for f in dict.fromkeys(a.texts) if f.endswith(".json")],
+            a.trace + extra,
+            a.scale,
+            a.allow,
+        )
+    for s in a.numbers_in:
+        run(f"--numbers-in {s}", "TEXT=JSON:path,path", check_numbers_in, s)
+    for s in a.schema:
+        run(f"--schema {s}", "TASK.json:KEY=OUT.json", check_schema, s)
+    if not OUT:
+        print(
+            "NOTHING CHECKED: no check printed a line. --bib, --ids, --trace and the sentence rules read the files of "
+            "--texts; --help lists the flags"
+        )
+        return 2
     nf = sum(1 for l, _ in OUT if l == "FAIL")
-    print(f"{'FAILED' if nf else 'OK'}: {nf} FAIL, {sum(1 for l, _ in OUT if l == 'WARN')} WARN, {sum(1 for l, _ in OUT if l == 'PASS')} PASS")
+    print(
+        f"{'FAILED' if nf else 'OK'}: {nf} FAIL, {sum(1 for l, _ in OUT if l == 'WARN')} WARN, {sum(1 for l, _ in OUT if l == 'PASS')} PASS"
+    )
     return 1 if nf else 0
 
 
 if __name__ == "__main__":
     sys.exit(main())
-

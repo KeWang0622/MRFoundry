@@ -30,7 +30,7 @@ The following illustrates an improvement workflow using existing repository help
 | **Reusable change** | Pair a concise instruction with a regression fixture that detects the timing error and a corrected example. |
 | **Further check** | Recheck the requested timing and sampling constraints after changing TE, matrix size or field of view; document the tested scope. |
 
-The [sequence skill](../skills/pulse-sequence-design/SKILL.md#rules-the-checker-enforces) explains the timing rule. The [export checker](../skills/pulse-sequence-design/scripts/check_exported_seq.py) measures the artifact. The [regression examples](../skills/pulse-sequence-design/scripts/test_check_exported_seq.py) include both a raster-rounded EPI delay that fails the stated tolerance and a corrected construction using `split_interval` and `center_shift`.
+The [checker card](../skills/pulse-sequence-design/references/card-checker.md) of the sequence skill explains the timing rule. The [export checker](../skills/pulse-sequence-design/scripts/check_exported_seq.py) measures the artifact. The [regression examples](../skills/pulse-sequence-design/scripts/test_check_exported_seq.py) include both a raster-rounded EPI delay that fails the stated tolerance and a corrected construction using `split_interval` and `center_shift`.
 
 This pattern also applies to data conventions, reconstruction controls and analysis assumptions: identify the decision that caused a problem, attach evidence, and test a correction that can be reused.
 
