@@ -319,6 +319,14 @@ ended in `ALL PASS`. And the automatic stop of `sense_cg` was taken image by ima
 fit. Both are repaired below as general practice; these lessons come from failures seen in runs of evaluated task
 types. The builders were given the two defects restated in general terms, not the runs.
 
+**Confirmation before this tree was published.** The tree with this round was compared once more with 0.14.0, on
+further new instances of the same task types, with the rule for publication written down before the runs: more runs
+pass with it, and no task type is harmed by the package (a task type that lost runs was read). Both held, and the
+task type that had lost runs before gained. Three things this comparison does not show: an effect on sequence design
+(its coding agent passed no sequence task with either version); an effect of the crash repair of
+`check_exported_seq.py` below (predicted before the runs, not seen in them); and a benefit on task types that the
+package has not seen.
+
 **Delivery layer (`mri-research-workflow`)**
 
 - `finish_check.py` does not vouch for a JSON deliverable whose entries nobody compared with the request. A name given
